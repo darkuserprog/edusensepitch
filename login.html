@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSense Login</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Inter',sans-serif;
+}
+
+body{
+background:#09090b;
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+color:white;
+}
+
+.container{
+width:400px;
+background:#18181b;
+border:1px solid #27272a;
+padding:35px;
+border-radius:20px;
+}
+
+.logo{
+text-align:center;
+font-size:32px;
+font-weight:700;
+color:#818cf8;
+margin-bottom:10px;
+}
+
+.subtitle{
+text-align:center;
+color:#a1a1aa;
+margin-bottom:30px;
+}
+
+.tabs{
+display:flex;
+gap:10px;
+margin-bottom:20px;
+}
+
+.tab{
+flex:1;
+padding:12px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+background:#27272a;
+color:white;
+font-weight:600;
+}
+
+.active{
+background:#6366f1;
+}
+
+input{
+width:100%;
+padding:14px;
+margin-bottom:15px;
+background:#09090b;
+border:1px solid #27272a;
+border-radius:10px;
+color:white;
+}
+
+.login-btn{
+width:100%;
+padding:14px;
+background:#6366f1;
+border:none;
+border-radius:10px;
+color:white;
+font-weight:600;
+cursor:pointer;
+}
+
+.login-btn:hover{
+background:#4f46e5;
+}
+
+@media (max-width: 480px){
+  .container{
+    width:90%;
+    padding:25px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="logo">EduSense</div>
+<div class="subtitle">
+Previna. Identifique. Proteja.
+</div>
+
+<div class="tabs">
+<button class="tab active" id="alunoBtn">Aluno</button>
+<button class="tab" id="coordBtn">Coordenador</button>
+</div>
+
+<input type="text" placeholder="Digite seu nome" id="campoNome">
+
+<select id="campoTurma" style="width:100%; padding:14px; margin-bottom:15px; background:#09090b; border:1px solid #27272a; border-radius:10px; color:white;">
+<option value="">Selecione sua turma</option>
+</select>
+
+<input type="password" placeholder="Senha" id="campoSenha">
+
+<button class="login-btn" onclick="entrar()">
+Entrar
+</button>
+
+</div>
+
+<script>
+
+let tipo = "aluno";
+
+const alunoBtn = document.getElementById("alunoBtn");
+const coordBtn = document.getElementById("coordBtn");
+const campoTurma = document.getElementById("campoTurma");
+
+alunoBtn.onclick = () => {
+tipo = "aluno";
+alunoBtn.classList.add("active");
+coordBtn.classList.remove("active");
+campoTurma.style.display = "block";
+};
+
+coordBtn.onclick = () => {
+tipo = "coordenador";
+coordBtn.classList.add("active");
+alunoBtn.classList.remove("active");
+campoTurma.style.display = "none";
+};
+
+const turmasDataBase = {"6A": [], "6B": [], "6C": [], "6D": [], "7A": [], "7B": [], "7C": [], "7D": [], "8A": [], "8B": [], "8C": [], "8D": [], "9A": [], "9B": [], "9C": [], "9D": []};
+
+Object.keys(turmasDataBase).sort().forEach(chave => {
+    const opt = document.createElement("option");
+    opt.value = chave;
+    opt.textContent = chave.charAt(0) + "º" + chave.charAt(1);
+    campoTurma.appendChild(opt);
+});
+
+function entrar(){
+
+const usuario = document.getElementById("campoNome").value.trim() || "Aluno Demo";
+
+if(tipo === "coordenador"){
+    const senha = document.getElementById("campoSenha").value.trim();
+    if(senha !== "1234"){
+        alert("Senha incorreta. Tente novamente.");
+        return;
+    }
+}
+
+localStorage.setItem("usuarioLogado", usuario);
+localStorage.setItem("tipoUsuario", tipo);
+
+if(tipo === "aluno"){
+
+    const turma = campoTurma.value;
+
+    if(!turma){
+        alert("Selecione sua turma para continuar.");
+        return;
+    }
+
+    localStorage.setItem("turmaAluno", turma);
+
+    const chaveStorage = "turmaAlunos_" + turma;
+    let alunosTurma = JSON.parse(localStorage.getItem(chaveStorage));
+
+    if(!alunosTurma){
+        alunosTurma = turmasDataBase[turma] || [];
+    }
+
+    const jaExiste = alunosTurma.some(a => a.nome.toLowerCase() === usuario.toLowerCase());
+
+    if(!jaExiste){
+        alunosTurma.push({ nome: usuario, status: "bem" });
+        localStorage.setItem(chaveStorage, JSON.stringify(alunosTurma));
+    }
+
+    window.location.href = "aluno-checkin.html";
+}
+else{
+    window.location.href = "escola-dashboard.html";
+}
+
+}
+
+</script>
+
+</body>
+</html>

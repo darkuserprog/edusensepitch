@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSense - Painel do Aluno</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Inter',sans-serif;
+}
+
+body{
+background:#09090b;
+color:white;
+padding:30px;
+}
+
+.logo{
+font-size:28px;
+font-weight:700;
+color:#818cf8;
+margin-bottom:30px;
+}
+
+.card{
+background:#18181b;
+border:1px solid #27272a;
+border-radius:18px;
+padding:20px;
+margin-bottom:20px;
+}
+
+.card h2{
+margin-bottom:10px;
+}
+
+.number{
+font-size:32px;
+font-weight:700;
+color:#6366f1;
+}
+
+.buttons{
+display:flex;
+gap:15px;
+margin-top:20px;
+}
+
+.btn{
+flex:1;
+background:#6366f1;
+padding:15px;
+border:none;
+border-radius:12px;
+color:white;
+font-weight:600;
+cursor:pointer;
+}
+
+.btn:hover{
+background:#4f46e5;
+}
+
+.tip{
+color:#a1a1aa;
+line-height:1.6;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="logo">EduSense</div>
+
+<div class="card">
+<h2>Olá, <span id="nomeAlunoDash">Aluno</span> 👋</h2>
+<p>Bem-vindo ao seu painel.</p>
+</div>
+
+<div class="card">
+<h2>Check-ins realizados</h2>
+<div class="number" id="totalCheckins">0</div>
+</div>
+
+<div class="card">
+<h2>Bem-estar da semana</h2>
+<div class="number" id="bemEstarSemana">82%</div>
+</div>
+
+<div class="card">
+<h2>Último Check-in</h2>
+
+<div id="humorAtual" class="number">
+😐
+</div>
+
+<p id="mensagemHumor" class="tip" style="margin-top:10px;">
+Carregando...
+</p>
+
+</div>
+
+<div class="card">
+<h2>Dica do dia</h2>
+
+<p class="tip" id="dicaDia">
+Carregando dica...
+</p>
+
+<div class="buttons">
+<button class="btn" onclick="window.location.href='aluno-checkin.html'">
+Novo Check-in
+</button>
+
+<button class="btn" onclick="window.location.href='relato.html'">
+Fazer Relato
+</button>
+</div>
+
+<script>
+
+const nomeAluno = localStorage.getItem("usuarioLogado") || "Aluno";
+document.getElementById("nomeAlunoDash").textContent = nomeAluno;
+
+const todosCheckins = JSON.parse(localStorage.getItem("checkins")) || [];
+
+// filtra só os check-ins da pessoa logada (antes estava contando de todo mundo)
+const checkins = todosCheckins.filter(
+    c => c.nome && c.nome.toLowerCase() === nomeAluno.toLowerCase()
+);
+
+// se já existirem check-ins reais desse aluno, usa o total real.
+// se ainda não fez nenhum, mostra 14 (número de exemplo) pra não ficar vazio na demo.
+document.getElementById("totalCheckins").textContent =
+    checkins.length > 0 ? checkins.length : 14;
+
+// calcula bem-estar da semana com base no humor dos check-ins reais desse aluno
+const pontos = { "😄": 100, "🙂": 80, "😐": 60, "😔": 40, "😢": 20 };
+
+if(checkins.length > 0){
+    const soma = checkins.reduce((total, c) => total + (pontos[c.humor] || 60), 0);
+    const media = Math.round(soma / checkins.length);
+    document.getElementById("bemEstarSemana").textContent = media + "%";
+}
+
+// pega o humor do último check-in desse aluno especificamente (não o global)
+const humor = checkins.length > 0 ? checkins[checkins.length - 1].humor : null;
+
+const humorAtual = document.getElementById("humorAtual");
+const mensagemHumor = document.getElementById("mensagemHumor");
+
+const positivas = [
+"Você demonstrou emoções positivas hoje. Continue assim!",
+"Seu dia parece ter sido muito bom. Continue cultivando hábitos saudáveis.",
+"Que ótimo ver você se sentindo bem hoje!",
+"Seu bem-estar está em alta. Continue compartilhando positividade.",
+"Você parece estar tendo uma semana produtiva e equilibrada."
+];
+
+const neutras = [
+"Seu dia parece ter sido equilibrado.",
+"Nem todos os dias são incríveis, e tudo bem.",
+"Continue acompanhando seu bem-estar diariamente.",
+"Seu humor está estável hoje.",
+"Observe como você se sente nos próximos dias."
+];
+
+const negativas = [
+"Detectamos um possível desconforto emocional. Considere conversar com alguém de confiança.",
+"Você parece ter enfrentado dificuldades hoje. Não hesite em buscar apoio.",
+"Momentos difíceis acontecem. Lembre-se de que você não está sozinho.",
+"Se algo estiver incomodando você, converse com alguém da escola.",
+"Seu bem-estar é importante. Procure ajuda caso precise."
+];
+
+if(humor){
+
+    humorAtual.textContent = humor;
+
+    if(humor === "😄" || humor === "🙂"){
+
+        mensagemHumor.textContent =
+        positivas[Math.floor(Math.random() * positivas.length)];
+
+    }
+
+    else if(humor === "😐"){
+
+        mensagemHumor.textContent =
+        neutras[Math.floor(Math.random() * neutras.length)];
+
+    }
+
+    else{
+
+        mensagemHumor.textContent =
+        negativas[Math.floor(Math.random() * negativas.length)];
+
+    }
+
+}
+
+const dicas = [
+"Respeito e empatia ajudam a criar uma escola mais segura para todos.",
+"Pequenos gestos de gentileza podem mudar o dia de alguém.",
+"Ouvir os colegas é tão importante quanto falar.",
+"Uma escola segura começa com atitudes positivas.",
+"Denunciar o bullying ajuda a proteger todos.",
+"Trabalhar em equipe fortalece amizades e reduz conflitos.",
+"Valorize as diferenças. Elas tornam cada pessoa única.",
+"Se perceber alguém isolado, tente incluí-lo.",
+"Conversar é uma das melhores formas de resolver problemas.",
+"Você pode fazer a diferença no ambiente escolar."
+];
+
+document.getElementById("dicaDia").textContent =
+dicas[Math.floor(Math.random() * dicas.length)];
+
+</script>
+
+</body>
+</html>

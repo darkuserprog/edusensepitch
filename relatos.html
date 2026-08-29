@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSense - Relatos</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+--bg: #09090b;
+--bg-sunken: #09090b;
+--bg-card: #18181b;
+--border: #27272a;
+--text: #ffffff;
+--text-muted: #a1a1aa;
+--text-faint: #71717a;
+--accent: #6366f1;
+--accent-hover: #4f46e5;
+--bar-track: #27272a;
+--alert-bg: #2a1f1f;
+}
+
+[data-theme="light"]{
+--bg: #f4f4f5;
+--bg-sunken: #e4e4e7;
+--bg-card: #ffffff;
+--border: #e4e4e7;
+--text: #18181b;
+--text-muted: #52525b;
+--text-faint: #71717a;
+--accent: #6366f1;
+--accent-hover: #4f46e5;
+--bar-track: #e4e4e7;
+--alert-bg: #fee2e2;
+}
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Inter',sans-serif;
+}
+
+body{
+background:var(--bg);
+color:var(--text);
+display:flex;
+transition:background 0.2s, color 0.2s;
+}
+
+.sidebar{
+width:250px;
+height:100vh;
+background:var(--bg-card);
+border-right:1px solid var(--border);
+padding:25px;
+position:fixed;
+display:flex;
+flex-direction:column;
+}
+
+.logo{
+font-size:24px;
+font-weight:700;
+color:#818cf8;
+margin-bottom:40px;
+}
+
+.menu{
+display:flex;
+flex-direction:column;
+gap:15px;
+}
+
+.menu a{
+text-decoration:none;
+color:var(--text-muted);
+padding:12px;
+border-radius:10px;
+transition:0.3s;
+display:block;
+}
+
+.menu a:hover{
+background:var(--bg-sunken);
+color:var(--text);
+}
+
+.menu a.active{
+background:var(--accent);
+color:white;
+}
+
+.theme-toggle{
+margin-top:auto;
+padding-top:20px;
+border-top:1px solid var(--border);
+}
+
+.theme-toggle button{
+width:100%;
+padding:10px;
+background:var(--bg-sunken);
+border:1px solid var(--border);
+border-radius:10px;
+color:var(--text);
+cursor:pointer;
+font-size:14px;
+font-family:'Inter',sans-serif;
+}
+
+.theme-toggle button:hover{
+border-color:var(--accent);
+}
+
+.main{
+flex:1;
+padding:30px;
+margin-left:250px;
+}
+
+.header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:30px;
+}
+
+.title{
+font-size:32px;
+font-weight:700;
+}
+
+.cards{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:20px;
+margin-bottom:30px;
+}
+
+.card{
+background:var(--bg-card);
+border:1px solid var(--border);
+padding:20px;
+border-radius:18px;
+}
+
+.card h3{
+color:var(--text-muted);
+font-size:14px;
+margin-bottom:10px;
+}
+
+.card .number{
+font-size:32px;
+font-weight:700;
+}
+
+.alerts{
+background:var(--bg-card);
+border:1px solid var(--border);
+padding:20px;
+border-radius:18px;
+margin-bottom:30px;
+}
+
+.alert{
+background:var(--alert-bg);
+border-left:4px solid #ef4444;
+padding:12px;
+border-radius:8px;
+margin-top:12px;
+}
+
+.chart{
+background:var(--bg-card);
+border:1px solid var(--border);
+padding:20px;
+border-radius:18px;
+margin-bottom:30px;
+}
+
+.bar{
+height:25px;
+background:var(--accent);
+margin-top:10px;
+border-radius:8px;
+}
+
+.heatmap{
+background:var(--bg-card);
+border:1px solid var(--border);
+padding:20px;
+border-radius:18px;
+}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:15px;
+margin-top:20px;
+}
+
+.box{
+height:90px;
+border-radius:12px;
+display:flex;
+align-items:center;
+justify-content:center;
+font-weight:bold;
+color:white;
+}
+
+.red{ background:#dc2626; }
+.yellow{ background:#ca8a04; }
+.green{ background:#16a34a; }
+
+.btn-avaliacao{
+width:100%;
+margin-top:15px;
+background:var(--bg-sunken);
+border:1px solid var(--accent);
+color:var(--text);
+padding:16px;
+border-radius:14px;
+cursor:pointer;
+font-size:16px;
+font-weight:600;
+display:flex;
+align-items:center;
+justify-content:center;
+gap:10px;
+transition:0.3s;
+}
+
+.btn-avaliacao:hover{
+background:var(--accent);
+color:white;
+transform:translateY(-2px);
+box-shadow:0 0 20px rgba(99,102,241,0.4);
+}
+
+.alerta{
+background:var(--alert-bg);
+border-left:4px solid #ef4444;
+padding:15px;
+border-radius:10px;
+margin-top:10px;
+}
+
+.alerta h3{
+margin-bottom:5px;
+}
+
+.tip{
+color:var(--text-muted);
+line-height:1.6;
+}
+
+@media (max-width: 768px){
+  body{ flex-direction: column; }
+  .sidebar{
+    position: relative;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 15px;
+  }
+  .logo{ margin-bottom: 0; margin-right: auto; font-size: 20px; }
+  .menu{ flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .menu a{ padding: 8px 12px; font-size: 13px; }
+  .theme-toggle{ margin-top: 0; padding-top: 0; border-top: none; margin-left: auto; }
+  .theme-toggle button{ padding: 8px 12px; font-size: 13px; width: auto; }
+  .main{ margin-left: 0; padding: 15px; }
+  .cards{ grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid{ grid-template-columns: repeat(2,1fr); }
+  .title{ font-size: 24px; }
+}
+
+
+.relato-item{
+background:#18181b;
+border:1px solid #27272a;
+border-radius:14px;
+padding:18px;
+margin-bottom:12px;
+}
+
+.relato-topo{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:8px;
+flex-wrap:wrap;
+gap:8px;
+}
+
+.relato-nome{
+font-weight:600;
+}
+
+.tag{
+font-size:12px;
+padding:4px 10px;
+border-radius:999px;
+font-weight:600;
+}
+
+.tag-anonimo{
+background:#3f3f46;
+color:#d4d4d8;
+}
+
+.tag-tipo{
+background:#312e81;
+color:#c7d2fe;
+}
+
+.relato-meta{
+color:#a1a1aa;
+font-size:13px;
+margin-bottom:8px;
+}
+
+.relato-texto{
+color:#e4e4e7;
+line-height:1.5;
+}
+
+.conversa-item{
+background:#1e1b0f;
+border-left:4px solid #ca8a04;
+border-radius:10px;
+padding:15px;
+margin-bottom:12px;
+}
+
+.vazio{
+color:#71717a;
+padding:20px;
+text-align:center;
+}
+</style>
+
+</head>
+<body>
+
+<div class="sidebar">
+<div class="logo">EduSense</div>
+<div class="menu">
+<a href="escola-dashboard.html">Dashboard</a>
+<a href="alertas.html">Alertas</a>
+<a href="relatos.html" class="active">Relatos</a>
+<a href="radar.html">Radar</a>
+<a href="turmas.html">Turmas</a>
+<a href="relatorios.html">Relatórios</a>
+<a href="configuracoes.html">Configurações</a>
+</div>
+
+<div class="theme-toggle">
+<button id="btnTema" onclick="alternarTema()">🌙 Modo escuro</button>
+</div>
+<div style="font-size:11px; color:var(--text-faint); text-align:center; padding-top:12px; margin-top:12px; border-top:1px solid var(--border);">🔒 LGPD Compliant | Privacy by Design</div>
+</div>
+
+<div class="main">
+
+<div class="header">
+<div class="title">Relatos</div>
+</div>
+
+<a href="configuracoes.html" style="color:#71717a; text-decoration:none; font-size:13px; display:inline-block; margin-bottom:20px;">🧹 Lista muito grande? Limpar dados de teste em Configurações →</a>
+
+<div class="card" style="margin-bottom:25px;">
+<h2>🗣️ Solicitações de Conversa</h2>
+<p class="tip" style="margin-top:5px; margin-bottom:15px;">Alunos que pediram para conversar com um coordenador.</p>
+<div id="listaConversas"></div>
+</div>
+
+<div class="card">
+<h2>📋 Todos os Relatos</h2>
+<p class="tip" style="margin-top:5px; margin-bottom:15px;">Relatos anônimos aparecem sem identificação do aluno.</p>
+<div id="listaRelatos"></div>
+</div>
+
+</div>
+
+<script>
+
+const relatos = JSON.parse(localStorage.getItem("relatos")) || [];
+
+const listaRelatos = document.getElementById("listaRelatos");
+const listaConversas = document.getElementById("listaConversas");
+
+if(relatos.length === 0){
+    listaRelatos.innerHTML = '<div class="vazio">Nenhum relato recebido ainda.</div>';
+} else {
+
+    relatos.slice().reverse().forEach((r, revIndex) => {
+
+        const indexReal = relatos.length - 1 - revIndex;
+
+        const div = document.createElement("div");
+        div.className = "relato-item";
+
+        div.innerHTML = `
+            <div class="relato-topo">
+                <span class="relato-nome">${r.anonimo ? "🔒 Anônimo" : r.nome}</span>
+                <span style="display:flex; gap:8px; align-items:center;">
+                    <span class="tag tag-tipo">${r.tipo}</span>
+                    <button data-index="${indexReal}" class="btn-excluir-relato" title="Excluir relato (falso/spam)" style="background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-faint);">🗑️</button>
+                </span>
+            </div>
+            <div class="relato-meta">📍 ${r.local || "Local não informado"} — ${r.dataHora}</div>
+            <div class="relato-texto">${r.texto || "<em>Sem descrição adicional.</em>"}</div>
+        `;
+
+        listaRelatos.appendChild(div);
+    });
+
+    document.querySelectorAll(".btn-excluir-relato").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const idx = parseInt(btn.getAttribute("data-index"));
+            const confirmar = confirm("Excluir este relato? Use apenas se for claramente falso ou spam.");
+            if(!confirmar) return;
+            const relatosAtuais = JSON.parse(localStorage.getItem("relatos")) || [];
+            relatosAtuais.splice(idx, 1);
+            localStorage.setItem("relatos", JSON.stringify(relatosAtuais));
+            window.location.reload();
+        });
+    });
+
+}
+
+const pedidosConversa = relatos.filter(r => r.conversar);
+
+if(pedidosConversa.length === 0){
+    listaConversas.innerHTML = '<div class="vazio">Nenhum pedido de conversa no momento.</div>';
+} else {
+
+    pedidosConversa.slice().reverse().forEach(r => {
+
+        const div = document.createElement("div");
+        div.className = "conversa-item";
+
+        div.innerHTML = `
+            <strong>🙋 ${r.nome}</strong> pediu para conversar com um coordenador.
+            <div class="relato-meta" style="margin-top:6px;">Sobre: ${r.tipo} em ${r.local} — ${r.dataHora}</div>
+        `;
+
+        listaConversas.appendChild(div);
+    });
+
+}
+
+</script>
+
+
+<script>
+(function(){
+    const temaSalvo = localStorage.getItem("temaEduSense") || "dark";
+    if(temaSalvo === "light"){
+        document.documentElement.setAttribute("data-theme", "light");
+    }
+})();
+
+function alternarTema(){
+    const atual = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    const novo = atual === "light" ? "dark" : "light";
+    if(novo === "light"){
+        document.documentElement.setAttribute("data-theme", "light");
+    } else {
+        document.documentElement.removeAttribute("data-theme");
+    }
+    localStorage.setItem("temaEduSense", novo);
+    atualizarBotaoTema();
+}
+
+function atualizarBotaoTema(){
+    const btn = document.getElementById("btnTema");
+    if(!btn) return;
+    const atual = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    btn.textContent = atual === "light" ? "🌙 Modo escuro" : "☀️ Modo claro";
+}
+
+document.addEventListener("DOMContentLoaded", atualizarBotaoTema);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Avaliação do Aluno</title>
+
+<style>
+
+body{
+background:#09090b;
+color:white;
+display:flex;
+justify-content:center;
+align-items:center;
+min-height:100vh;
+padding:20px;
+font-family:Arial,sans-serif;
+}
+
+.container{
+width:100%;
+max-width:800px;
+}
+
+.card{
+background:#18181b;
+border:1px solid #27272a;
+border-radius:20px;
+padding:30px;
+}
+
+h1{
+color:#818cf8;
+margin-bottom:10px;
+}
+
+.subtitulo{
+color:#a1a1aa;
+margin-bottom:20px;
+}
+
+select,
+textarea{
+width:100%;
+padding:15px;
+background:#09090b;
+color:white;
+border:1px solid #27272a;
+border-radius:12px;
+margin-top:8px;
+margin-bottom:20px;
+}
+
+button{
+width:100%;
+padding:15px;
+background:#6366f1;
+border:none;
+border-radius:12px;
+color:white;
+font-weight:600;
+cursor:pointer;
+}
+
+button:hover{
+background:#4f46e5;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="card">
+
+<a href="relatorios.html" style="color:#818cf8; text-decoration:none; font-size:14px;">← Voltar para Relatórios</a>
+
+<h1 style="margin-top:15px;">Avaliação do Aluno</h1>
+<p class="subtitulo">
+Registre observações comportamentais dos estudantes.
+</p>
+
+<label>Aluno:</label>
+
+<select id="aluno">
+</select>
+
+<br><br>
+
+<label>Participação:</label>
+
+<select id="participacao">
+<option>Muito Alta</option>
+<option>Alta</option>
+<option>Normal</option>
+<option>Baixa</option>
+<option>Muito Baixa</option>
+</select>
+
+<br><br>
+
+<label>Interação Social:</label>
+
+<select id="interacao">
+<option>Muito Boa</option>
+<option>Boa</option>
+<option>Normal</option>
+<option>Baixa</option>
+<option>Muito Baixa</option>
+</select>
+
+<br><br>
+
+<label>Mudança de comportamento?</label>
+
+<select id="mudanca">
+<option>Não</option>
+<option>Sim</option>
+</select>
+
+<br><br>
+
+<label>Observações:</label>
+
+<br>
+
+<textarea id="obs" rows="6" cols="50"></textarea>
+
+<br><br>
+
+<button onclick="salvarAvaliacao()">
+Salvar Avaliação
+</button>
+
+<script>
+const turmasDataBase = {"6A": [], "6B": [], "6C": [], "6D": [], "7A": [], "7B": [], "7C": [], "7D": [], "8A": [], "8B": [], "8C": [], "8D": [], "9A": [], "9B": [], "9C": [], "9D": []};
+
+const alunoSelect = document.getElementById("aluno");
+
+Object.keys(turmasDataBase).sort().forEach(chave => {
+    const salvos = JSON.parse(localStorage.getItem("turmaAlunos_" + chave));
+    const alunos = salvos || turmasDataBase[chave];
+
+    if(alunos.length === 0) return;
+
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = chave.charAt(0) + "º" + chave.charAt(1);
+
+    alunos.forEach(a => {
+        const opt = document.createElement("option");
+        opt.textContent = a.nome;
+        optgroup.appendChild(opt);
+    });
+
+    alunoSelect.appendChild(optgroup);
+});
+</script>
+
+<script>
+
+function salvarAvaliacao(){
+
+const avaliacao = {
+aluno: document.getElementById("aluno").value,
+participacao: document.getElementById("participacao").value,
+interacao: document.getElementById("interacao").value,
+mudanca: document.getElementById("mudanca").value,
+obs: document.getElementById("obs").value
+};
+
+localStorage.setItem(
+"ultimaAvaliacao",
+JSON.stringify(avaliacao)
+);
+
+alert("Avaliação salva! Você será levado para a tela de Alertas.");
+window.location.href = "alertas.html";
+
+}
+
+</script>
+</div>
+</div>
+</body>
+</html>

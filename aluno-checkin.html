@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduSense - Check-in Diário</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Inter',sans-serif;
+}
+
+body{
+background:#09090b;
+color:white;
+display:flex;
+justify-content:center;
+align-items:center;
+min-height:100vh;
+padding:20px;
+}
+
+.container{
+width:100%;
+max-width:700px;
+}
+
+.card{
+background:#18181b;
+border:1px solid #27272a;
+border-radius:20px;
+padding:30px;
+}
+
+.logo{
+font-size:30px;
+font-weight:700;
+color:#818cf8;
+margin-bottom:10px;
+text-align:center;
+}
+
+.subtitle{
+text-align:center;
+color:#a1a1aa;
+margin-bottom:30px;
+}
+
+.section{
+margin-bottom:25px;
+}
+
+.section h3{
+margin-bottom:15px;
+font-size:18px;
+}
+
+.mood-grid{
+display:grid;
+grid-template-columns:repeat(5,1fr);
+gap:10px;
+}
+
+.mood-btn{
+background:#09090b;
+border:1px solid #27272a;
+border-radius:12px;
+padding:15px;
+cursor:pointer;
+font-size:24px;
+transition:0.3s;
+}
+
+.mood-btn:hover{
+border-color:#6366f1;
+transform:translateY(-2px);
+}
+
+.selected{
+border:2px solid #6366f1;
+}
+
+.radio-group{
+display:flex;
+gap:15px;
+}
+
+.radio-btn{
+flex:1;
+background:#09090b;
+border:1px solid #27272a;
+padding:15px;
+border-radius:12px;
+cursor:pointer;
+text-align:center;
+transition:0.3s;
+}
+
+.selected{
+background:#6366f1;
+border-color:#6366f1;
+color:white;
+}
+
+.radio-btn:hover{
+border-color:#6366f1;
+}
+
+textarea{
+width:100%;
+height:120px;
+background:#09090b;
+border:1px solid #27272a;
+border-radius:12px;
+padding:15px;
+color:white;
+resize:none;
+}
+
+textarea:focus{
+outline:none;
+border-color:#6366f1;
+}
+
+.submit-btn{
+width:100%;
+padding:15px;
+background:#6366f1;
+border:none;
+border-radius:12px;
+color:white;
+font-size:16px;
+font-weight:600;
+cursor:pointer;
+transition:0.3s;
+}
+
+.submit-btn:hover{
+background:#4f46e5;
+}
+
+.success{
+display:none;
+margin-top:20px;
+padding:15px;
+background:#14532d;
+border-radius:12px;
+text-align:center;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="card">
+
+<div class="logo">EduSense</div>
+<div class="subtitle">
+Check-in Diário de Bem-Estar
+</div>
+
+<div class="section">
+<h3>Como você está hoje?</h3>
+
+<div class="mood-grid">
+<button class="mood-btn">😄</button>
+<button class="mood-btn">🙂</button>
+<button class="mood-btn">😐</button>
+<button class="mood-btn">😔</button>
+<button class="mood-btn">😢</button>
+</div>
+</div>
+
+<div class="section">
+<h3>Você se sentiu seguro hoje?</h3>
+
+<div class="radio-group">
+<div class="radio-btn">Sim</div>
+<div class="radio-btn">Não</div>
+</div>
+</div>
+
+<div class="section">
+<h3>Você sofreu ou presenciou bullying hoje?</h3>
+
+<div class="radio-group">
+<div class="radio-btn">Sim</div>
+<div class="radio-btn">Não</div>
+</div>
+</div>
+
+<div id="detalhesBullying">
+
+<div class="section">
+<h3>📍 Onde aconteceu?</h3>
+
+<select id="localOcorrencia" style="
+width:100%;
+padding:15px;
+background:#09090b;
+color:white;
+border:1px solid #27272a;
+border-radius:12px;
+">
+
+<option value="">Selecione o local</option>
+<option value="Sala de aula">🏫 Sala de aula</option>
+<option value="Sala Maker">🧪 Sala Maker</option>
+<option value="Auditório">🎭 Auditório</option>
+<option value="Quadra">🏀 Quadra</option>
+<option value="Ginásio">🏟️ Ginásio</option>
+<option value="Pátio-Cantina">🍽️ Pátio-Cantina</option>
+<option value="Pátio embaixo">🌳 Pátio embaixo</option>
+<option value="Setor">🏢 Setor</option>
+
+</select>
+</div>
+
+<div class="section" id="salasSection" style="display:none;">
+
+<h3>🏫 Qual sala?</h3>
+
+<select id="salaOcorrencia" style="
+width:100%;
+padding:15px;
+background:#09090b;
+color:white;
+border:1px solid #27272a;
+border-radius:12px;
+">
+
+<option value="">Selecione a sala</option>
+
+<option>6ºA</option>
+<option>6ºB</option>
+<option>6ºC</option>
+<option>6ºD</option>
+
+<option>7ºA</option>
+<option>7ºB</option>
+<option>7ºC</option>
+<option>7ºD</option>
+
+<option>8ºA</option>
+<option>8ºB</option>
+<option>8ºC</option>
+<option>8ºD</option>
+
+<option>9ºA</option>
+<option>9ºB</option>
+<option>9ºC</option>
+
+</select>
+
+</div>
+
+<div class="section">
+<h3>Qual foi o tipo?</h3>
+
+<select id="tipoOcorrencia" style="
+width:100%;
+padding:15px;
+background:#09090b;
+color:white;
+border:1px solid #27272a;
+border-radius:12px;
+">
+
+<option>Apelidos ofensivos</option>
+<option>Exclusão social</option>
+<option>Humilhação pública</option>
+<option>Agressão física</option>
+<option>Ameaças</option>
+<option>Cyberbullying</option>
+
+</select>
+</div>
+
+</div>
+
+<div class="section">
+<h3>Gostaria de conversar com alguém da escola?</h3>
+
+<div class="radio-group">
+<div class="radio-btn">Sim</div>
+<div class="radio-btn">Não</div>
+</div>
+</div>
+
+<div class="section">
+<h3>Observações (Opcional)</h3>
+
+<textarea placeholder="Conte algo que aconteceu hoje..."></textarea>
+</div>
+
+<button class="submit-btn" onclick="enviarCheckin()">
+Enviar Check-in
+</button>
+
+<div class="success" id="success">
+✅ Check-in enviado com sucesso!<br>
+Obrigado por contribuir para uma escola mais segura.
+<br><br>
+<p style="margin-bottom:12px;">Deseja fazer um relato agora?</p>
+<div style="display:flex; gap:10px;">
+<button type="button" class="submit-btn" onclick="window.location.href='relato.html'" style="flex:1; width:auto;">Sim, fazer relato</button>
+<button type="button" class="submit-btn" onclick="window.location.href='aluno-dashboard.html'" style="flex:1; width:auto; background:#27272a;">Não, agora não</button>
+</div>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let humorSelecionado = "";
+
+const moods = document.querySelectorAll('.mood-btn');
+
+moods.forEach(btn=>{
+btn.addEventListener('click',()=>{
+
+moods.forEach(b=>b.classList.remove('selected'));
+
+btn.classList.add('selected');
+
+humorSelecionado = btn.textContent;
+
+});
+});
+
+function enviarCheckin(){
+
+    // pega os valores dos radio-groups (seguro, bullying, conversar)
+    const radioGroups = document.querySelectorAll('.radio-group');
+    const seguro = radioGroups[0].querySelector('.selected')?.textContent || "";
+    const bullying = radioGroups[1].querySelector('.selected')?.textContent || "";
+    const conversar = radioGroups[2].querySelector('.selected')?.textContent || "";
+
+    const bullyingOcorreu = bullying === "Sim";
+    const local = bullyingOcorreu ? document.getElementById("localOcorrencia").value : "";
+    const sala = bullyingOcorreu ? document.getElementById("salaOcorrencia").value : "";
+    const tipo = bullyingOcorreu ? document.getElementById("tipoOcorrencia").value : "";
+    const observacoes = document.querySelector('textarea').value;
+
+    const checkin = {
+        nome: localStorage.getItem("usuarioLogado") || "Aluno Demo",
+        dataHora: new Date().toLocaleString('pt-BR'),
+        humor: humorSelecionado,
+        seguro: seguro,
+        bullying: bullying,
+        local: local,
+        sala: sala,
+        tipo: tipo,
+        conversar: conversar,
+        observacoes: observacoes
+    };
+
+    // salva o check-in completo numa lista
+    let checkins = JSON.parse(localStorage.getItem("checkins")) || [];
+    checkins.push(checkin);
+
+    // atualiza o status do aluno na turma automaticamente, de acordo com o check-in
+    const turmaAluno = localStorage.getItem("turmaAluno");
+
+    if(turmaAluno){
+        const chaveTurma = "turmaAlunos_" + turmaAluno;
+        let alunosTurma = JSON.parse(localStorage.getItem(chaveTurma)) || [];
+
+        const idx = alunosTurma.findIndex(a => a.nome.toLowerCase() === checkin.nome.toLowerCase());
+
+        if(idx !== -1){
+            let novoStatus = "bem";
+
+            if(checkin.bullying === "Sim"){
+                novoStatus = "risco";
+            } else if(checkin.humor === "😔" || checkin.humor === "😢" || checkin.seguro === "Não"){
+                novoStatus = "obs";
+            }
+
+            // nunca rebaixa um status pior definido manualmente pelo coordenador; só sobe se piorar
+            const ordem = { "bem": 0, "obs": 1, "risco": 2 };
+            if(ordem[novoStatus] > ordem[alunosTurma[idx].status]){
+                alunosTurma[idx].status = novoStatus;
+                localStorage.setItem(chaveTurma, JSON.stringify(alunosTurma));
+            }
+        }
+    }
+    localStorage.setItem("checkins", JSON.stringify(checkins));
+
+    // mantém compatibilidade com o painel do aluno (que já lê esses dois)
+    localStorage.setItem("ultimoHumor", humorSelecionado);
+
+    let historico =
+    JSON.parse(localStorage.getItem("historicoHumor")) || [];
+
+    historico.push(humorSelecionado);
+
+    localStorage.setItem(
+    "historicoHumor",
+    JSON.stringify(historico)
+    );
+
+    document.getElementById('success').style.display='block';
+
+}
+
+const radios = document.querySelectorAll('.radio-btn');
+
+radios.forEach(btn => {
+    btn.addEventListener('click', () => {
+
+        const grupo = btn.parentElement;
+
+        grupo.querySelectorAll('.radio-btn').forEach(b => {
+            b.classList.remove('selected');
+        });
+
+        btn.classList.add('selected');
+
+    });
+});
+
+// mostra/esconde local e tipo de acordo com a resposta "sofreu ou presenciou bullying?"
+const detalhesBullying = document.getElementById("detalhesBullying");
+const grupoBullying = document.querySelectorAll('.radio-group')[1];
+
+detalhesBullying.style.display = "none";
+
+grupoBullying.querySelectorAll('.radio-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        if(btn.textContent === "Sim"){
+            detalhesBullying.style.display = "block";
+        } else {
+            detalhesBullying.style.display = "none";
+        }
+    });
+});
+
+const localOcorrencia = document.getElementById("localOcorrencia");
+const salasSection = document.getElementById("salasSection");
+
+localOcorrencia.addEventListener("change", function(){
+
+    if(this.value === "Sala de aula"){
+        salasSection.style.display = "block";
+    } else {
+        salasSection.style.display = "none";
+    }
+
+});
+
+
+</script>
+
+</body>
+</html>
