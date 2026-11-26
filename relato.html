@@ -3,279 +3,179 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EduSense - Relato</title>
-
+<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<title>Fazer um relato — EduSense</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-<style>
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:'Inter',sans-serif;
-}
-
-body{
-background:#09090b;
-color:white;
-display:flex;
-justify-content:center;
-align-items:center;
-min-height:100vh;
-padding:20px;
-}
-
-.container{
-width:100%;
-max-width:700px;
-}
-
-.card{
-background:#18181b;
-border:1px solid #27272a;
-border-radius:20px;
-padding:30px;
-}
-
-.logo{
-font-size:30px;
-font-weight:700;
-color:#818cf8;
-text-align:center;
-margin-bottom:10px;
-}
-
-.subtitle{
-text-align:center;
-color:#a1a1aa;
-margin-bottom:30px;
-}
-
-.section{
-margin-bottom:20px;
-}
-
-label{
-display:block;
-margin-bottom:8px;
-}
-
-input, select, textarea{
-width:100%;
-padding:15px;
-background:#09090b;
-color:white;
-border:1px solid #27272a;
-border-radius:12px;
-}
-
-textarea{
-height:140px;
-resize:none;
-}
-
-.checkbox-row{
-display:flex;
-align-items:flex-start;
-gap:12px;
-background:#09090b;
-border:1px solid #27272a;
-border-radius:12px;
-padding:15px;
-cursor:pointer;
-}
-
-.checkbox-row input{
-width:auto;
-margin-top:3px;
-accent-color:#6366f1;
-}
-
-.checkbox-row .texto strong{
-display:block;
-margin-bottom:3px;
-}
-
-.checkbox-row .texto span{
-color:#a1a1aa;
-font-size:13px;
-}
-
-.disabled{
-opacity:0.4;
-cursor:not-allowed;
-}
-
-button{
-width:100%;
-padding:15px;
-background:#6366f1;
-border:none;
-border-radius:12px;
-color:white;
-font-weight:600;
-cursor:pointer;
-}
-
-button:hover{
-background:#4f46e5;
-}
-
-.success{
-display:none;
-margin-top:20px;
-padding:15px;
-background:#14532d;
-border-radius:12px;
-text-align:center;
-}
-</style>
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
 </head>
+<body data-role="aluno" data-nav="relato" data-title="Relato">
 
-<body>
+<main id="page">
 
-<div class="container">
+  <div class="page-head">
+    <div>
+      <h1>Relato seguro e confidencial</h1>
+      <p class="sub">O que você contar aqui chega somente à coordenação da escola.</p>
+    </div>
+  </div>
 
-<div class="card">
+  <div class="card" id="cardForm">
 
-<div class="logo">EduSense</div>
+    <div class="form-error" id="erro" role="alert"></div>
 
-<div class="subtitle">
-Relato Seguro e Confidencial
-</div>
+    <div class="field">
+      <label class="label" for="local">📍 Onde aconteceu?</label>
+      <select class="input" id="local"><option value="">Selecione o local</option></select>
+    </div>
 
-<div class="section">
-<label>Onde aconteceu?</label>
-<select id="relatoLocal">
-<option value="">Selecione o local</option>
-<option>Sala de aula</option>
-<option>Sala Maker</option>
-<option>Auditório</option>
-<option>Quadra</option>
-<option>Ginásio</option>
-<option>Pátio-Cantina</option>
-<option>Pátio embaixo</option>
-<option>Setor</option>
-</select>
-</div>
+    <div class="field hidden" id="campoSala">
+      <label class="label" for="sala">🏫 Qual sala?</label>
+      <select class="input" id="sala"><option value="">Selecione a sala</option></select>
+    </div>
 
-<div class="section">
-<label>Tipo de ocorrência</label>
-<select id="relatoTipo">
-<option>Bullying</option>
-<option>Agressão verbal</option>
-<option>Agressão física</option>
-<option>Cyberbullying</option>
-<option>Exclusão social</option>
-<option>Outro</option>
-</select>
-</div>
+    <div class="field">
+      <span class="label">Qual foi o tipo de ocorrência?</span>
+      <div class="seg" id="tipos"></div>
+    </div>
 
-<div class="section">
-<label>Conte o que aconteceu</label>
-<textarea id="relatoTexto" placeholder="Descreva a situação..."></textarea>
-</div>
+    <div class="field">
+      <label class="label" for="texto">Conte o que aconteceu</label>
+      <textarea class="input" id="texto" maxlength="1000" placeholder="Descreva a situação: o que aconteceu, quando e quem estava por perto. Quanto mais detalhes, melhor a escola consegue ajudar."></textarea>
+      <div class="counter"><span id="cMin">Mínimo de 15 caracteres</span><span id="cTotal">0 / 1000</span></div>
+    </div>
 
-<div class="section">
-<label class="checkbox-row" for="chkAnonimo">
-<input type="checkbox" id="chkAnonimo" onchange="atualizarConversa()">
-<div class="texto">
-<strong>🔒 Enviar como anônimo</strong>
-<span>Seu nome não será salvo junto com este relato.</span>
-</div>
-</label>
-</div>
+    <div class="field">
+      <label class="toggle-row" id="linhaAnonimo">
+        <input type="checkbox" id="chkAnonimo">
+        <div class="texto"><strong>🔒 Enviar como anônimo</strong><span>Seu nome e e-mail não serão salvos junto com este relato.</span></div>
+        <div class="switch"></div>
+      </label>
+    </div>
 
-<div class="section">
-<label class="checkbox-row" id="linhaConversar" for="chkConversar">
-<input type="checkbox" id="chkConversar">
-<div class="texto">
-<strong>🗣️ Quero marcar uma conversa com um coordenador</strong>
-<span id="textoConversar">O coordenador vai receber seu pedido e entrar em contato.</span>
-</div>
-</label>
-</div>
+    <div id="blocoIdentificado">
+      <div class="field">
+        <label class="toggle-row" id="linhaConversar">
+          <input type="checkbox" id="chkConversar">
+          <div class="texto"><strong>🗣️ Quero conversar com um coordenador</strong><span>A coordenação vai receber seu pedido e entrar em contato.</span></div>
+          <div class="switch"></div>
+        </label>
+      </div>
 
-<button onclick="enviarRelato()">
-Enviar Relato
-</button>
+      <div class="field">
+        <label class="label" for="email">E-mail para retorno <span class="opt">(opcional)</span></label>
+        <input class="input" id="email" type="email" autocomplete="email" placeholder="voce@email.com">
+        <div class="hint">Usado somente para a coordenação responder a este relato.</div>
+      </div>
+    </div>
 
-<div class="success" id="success">
-✅ Relato enviado com sucesso!
-</div>
+    <div class="help-box" style="margin-bottom:18px;">
+      Este relato será analisado pela coordenação e pode gerar uma investigação. Relatos falsos ou de brincadeira atrapalham quem realmente precisa de ajuda.
+      <label class="check" style="margin-top:12px;"><input type="checkbox" id="chkVerdade"><span>Confirmo que este relato é verdadeiro.</span></label>
+    </div>
 
-</div>
+    <button class="btn btn-primary btn-block" id="btnEnviar">Enviar relato</button>
+  </div>
 
-</div>
+  <div class="card hidden" id="sucesso" style="text-align:center;">
+    <h2>✅ Relato enviado!</h2>
+    <p class="tip" style="margin:8px 0 18px;">Obrigado por ajudar a deixar a escola mais segura. A coordenação vai analisar o quanto antes.</p>
+    <a class="btn btn-primary" href="aluno-dashboard.html">Voltar ao painel</a>
+  </div>
+
+  <div class="help-box" style="margin-top:20px;">
+    <strong>Em perigo agora?</strong>
+    Procure um adulto da escola imediatamente. Emergência 190 · CVV 188 (apoio emocional) · Disque 100 (violência contra crianças e adolescentes).
+  </div>
+
+</main>
 
 <script>
+EduSense.ready(() => {
+  const E = EduSense, u = E.Auth.current();
+  const $ = id => document.getElementById(id);
+  let tipo = '';
 
-function atualizarConversa(){
+  E.getLocais().forEach(l => { const o = document.createElement('option'); o.value = l; o.textContent = l; $('local').appendChild(o); });
+  E.turmaKeys().forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = E.nomeTurma(k); $('sala').appendChild(o); });
+  $('local').addEventListener('change', () => {
+    const m = $('local').value === E.CFG.localSala;
+    $('campoSala').classList.toggle('hidden', !m);
+    if (!m) $('sala').value = '';
+  });
 
-    const anonimo = document.getElementById("chkAnonimo").checked;
-    const chkConversar = document.getElementById("chkConversar");
-    const linhaConversar = document.getElementById("linhaConversar");
-    const textoConversar = document.getElementById("textoConversar");
+  $('tipos').innerHTML = E.CFG.tiposRelato.map(t => `<button type="button" class="seg-btn" data-t="${E.esc(t)}">${E.esc(t)}</button>`).join('');
+  $('tipos').addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn'); if (!b) return;
+    $('tipos').querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('selected', x === b));
+    tipo = b.dataset.t;
+  });
 
-    if(anonimo){
-        chkConversar.checked = false;
-        chkConversar.disabled = true;
-        linhaConversar.classList.add("disabled");
-        textoConversar.textContent = "Indisponível para relatos anônimos — o coordenador precisa saber quem é você para marcar uma conversa.";
-    } else {
-        chkConversar.disabled = false;
-        linhaConversar.classList.remove("disabled");
-        textoConversar.textContent = "O coordenador vai receber seu pedido e entrar em contato.";
-    }
+  $('email').value = u.email || '';
 
-}
+  $('texto').addEventListener('input', () => {
+    const t = $('texto').value;
+    $('cTotal').textContent = t.length + ' / 1000';
+    $('cMin').style.color = t.length > 0 && t.trim().length < 15 ? 'var(--danger-soft)' : '';
+  });
 
-function enviarRelato(){
+  function sincronizar() {
+    const an = $('chkAnonimo').checked;
+    $('linhaAnonimo').classList.toggle('ativo', an);
+    $('blocoIdentificado').classList.toggle('hidden', an);
+    if (an) $('chkConversar').checked = false;
+    $('linhaConversar').classList.toggle('ativo', $('chkConversar').checked);
+  }
+  $('chkAnonimo').addEventListener('change', sincronizar);
+  $('chkConversar').addEventListener('change', sincronizar);
 
-const texto = document.getElementById("relatoTexto").value.trim();
-const local = document.getElementById("relatoLocal").value;
+  function erro(msg) { const e = $('erro'); e.textContent = msg; e.style.display = 'block'; e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 
-if(!local){
-    alert("Selecione onde aconteceu antes de enviar.");
-    return;
-}
+  $('btnEnviar').addEventListener('click', () => {
+    $('erro').style.display = 'none';
+    const local = $('local').value, sala = $('sala').value, descricao = $('texto').value.trim();
+    const anonimo = $('chkAnonimo').checked;
+    const email = $('email').value.trim();
 
-if(texto.length < 15){
-    alert("Conte um pouco mais sobre o que aconteceu (pelo menos algumas frases) para o relato ser levado a sério e investigado corretamente.");
-    return;
-}
+    if (!local) return erro('Selecione onde aconteceu.');
+    if (local === E.CFG.localSala && !sala) return erro('Selecione em qual sala aconteceu.');
+    if (!tipo) return erro('Escolha o tipo de ocorrência.');
+    if (descricao.length < 15) return erro('Conte um pouco mais sobre o que aconteceu (mínimo de 15 caracteres) para a coordenação conseguir ajudar.');
+    if (!anonimo && email && !E.validEmail(email)) return erro('O e-mail para retorno parece inválido.');
+    if (!anonimo && $('chkConversar').checked && !email && !u.email) return erro('Para pedir conversa, informe um e-mail de retorno.');
+    if (!$('chkVerdade').checked) return erro('Confirme que o relato é verdadeiro para enviar.');
 
-const confirmar = confirm("Antes de enviar: este relato será analisado pela coordenação e pode gerar uma investigação. Relatos falsos ou de brincadeira atrapalham quem realmente precisa de ajuda. Você confirma que esse relato é verdadeiro?");
+    const relato = {
+      id: E.uid(),
+      nome: anonimo ? 'Anônimo' : u.nome,
+      email: anonimo ? '' : email,
+      anonimo: anonimo,
+      conversar: anonimo ? false : $('chkConversar').checked,
+      tipo: tipo, local: local, sala: sala,
+      descricao: descricao, texto: descricao,
+      dataHora: E.agora(),
+      status: 'Novo'
+    };
 
-if(!confirmar) return;
+    const lista = E.getRelatos(); lista.push(relato);
+    if (!E.saveRelatos(lista)) return erro('Não foi possível salvar neste navegador. Tente novamente.');
 
-const anonimo = document.getElementById("chkAnonimo").checked;
-const conversar = document.getElementById("chkConversar").checked;
-
-const relato = {
-    nome: anonimo ? "Anônimo" : (localStorage.getItem("usuarioLogado") || "Aluno Demo"),
-    anonimo: anonimo,
-    conversar: conversar,
-    dataHora: new Date().toLocaleString('pt-BR'),
-    local: local,
-    tipo: document.getElementById("relatoTipo").value,
-    texto: texto
-};
-
-let relatos = JSON.parse(localStorage.getItem("relatos")) || [];
-relatos.push(relato);
-localStorage.setItem("relatos", JSON.stringify(relatos));
-
-document.getElementById("success").style.display = "block";
-
-setTimeout(() => {
-window.location.href = "aluno-dashboard.html";
-}, 2000);
-
-}
-
+    $('cardForm').classList.add('hidden');
+    $('sucesso').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
 </script>
-
 </body>
 </html>

@@ -3,457 +3,104 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EduSense - Alertas</title>
-
+<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<title>Alertas — EduSense</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-<style>
-:root{
---bg: #09090b;
---bg-sunken: #09090b;
---bg-card: #18181b;
---border: #27272a;
---text: #ffffff;
---text-muted: #a1a1aa;
---text-faint: #71717a;
---accent: #6366f1;
---accent-hover: #4f46e5;
---bar-track: #27272a;
---alert-bg: #2a1f1f;
-}
-
-[data-theme="light"]{
---bg: #f4f4f5;
---bg-sunken: #e4e4e7;
---bg-card: #ffffff;
---border: #e4e4e7;
---text: #18181b;
---text-muted: #52525b;
---text-faint: #71717a;
---accent: #6366f1;
---accent-hover: #4f46e5;
---bar-track: #e4e4e7;
---alert-bg: #fee2e2;
-}
-
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:'Inter',sans-serif;
-}
-
-body{
-background:var(--bg);
-color:var(--text);
-display:flex;
-transition:background 0.2s, color 0.2s;
-}
-
-.sidebar{
-width:250px;
-height:100vh;
-background:var(--bg-card);
-border-right:1px solid var(--border);
-padding:25px;
-position:fixed;
-display:flex;
-flex-direction:column;
-}
-
-.logo{
-font-size:24px;
-font-weight:700;
-color:#818cf8;
-margin-bottom:40px;
-}
-
-.menu{
-display:flex;
-flex-direction:column;
-gap:15px;
-}
-
-.menu a{
-text-decoration:none;
-color:var(--text-muted);
-padding:12px;
-border-radius:10px;
-transition:0.3s;
-display:block;
-}
-
-.menu a:hover{
-background:var(--bg-sunken);
-color:var(--text);
-}
-
-.menu a.active{
-background:var(--accent);
-color:white;
-}
-
-.theme-toggle{
-margin-top:auto;
-padding-top:20px;
-border-top:1px solid var(--border);
-}
-
-.theme-toggle button{
-width:100%;
-padding:10px;
-background:var(--bg-sunken);
-border:1px solid var(--border);
-border-radius:10px;
-color:var(--text);
-cursor:pointer;
-font-size:14px;
-font-family:'Inter',sans-serif;
-}
-
-.theme-toggle button:hover{
-border-color:var(--accent);
-}
-
-.main{
-flex:1;
-padding:30px;
-margin-left:250px;
-}
-
-.header{
-display:flex;
-justify-content:space-between;
-align-items:center;
-margin-bottom:30px;
-}
-
-.title{
-font-size:32px;
-font-weight:700;
-}
-
-.cards{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-gap:20px;
-margin-bottom:30px;
-}
-
-.card{
-background:var(--bg-card);
-border:1px solid var(--border);
-padding:20px;
-border-radius:18px;
-}
-
-.card h3{
-color:var(--text-muted);
-font-size:14px;
-margin-bottom:10px;
-}
-
-.card .number{
-font-size:32px;
-font-weight:700;
-}
-
-.alerts{
-background:var(--bg-card);
-border:1px solid var(--border);
-padding:20px;
-border-radius:18px;
-margin-bottom:30px;
-}
-
-.alert{
-background:var(--alert-bg);
-border-left:4px solid #ef4444;
-padding:12px;
-border-radius:8px;
-margin-top:12px;
-}
-
-.chart{
-background:var(--bg-card);
-border:1px solid var(--border);
-padding:20px;
-border-radius:18px;
-margin-bottom:30px;
-}
-
-.bar{
-height:25px;
-background:var(--accent);
-margin-top:10px;
-border-radius:8px;
-}
-
-.heatmap{
-background:var(--bg-card);
-border:1px solid var(--border);
-padding:20px;
-border-radius:18px;
-}
-
-.grid{
-display:grid;
-grid-template-columns:repeat(3,1fr);
-gap:15px;
-margin-top:20px;
-}
-
-.box{
-height:90px;
-border-radius:12px;
-display:flex;
-align-items:center;
-justify-content:center;
-font-weight:bold;
-color:white;
-}
-
-.red{ background:#dc2626; }
-.yellow{ background:#ca8a04; }
-.green{ background:#16a34a; }
-
-.btn-avaliacao{
-width:100%;
-margin-top:15px;
-background:var(--bg-sunken);
-border:1px solid var(--accent);
-color:var(--text);
-padding:16px;
-border-radius:14px;
-cursor:pointer;
-font-size:16px;
-font-weight:600;
-display:flex;
-align-items:center;
-justify-content:center;
-gap:10px;
-transition:0.3s;
-}
-
-.btn-avaliacao:hover{
-background:var(--accent);
-color:white;
-transform:translateY(-2px);
-box-shadow:0 0 20px rgba(99,102,241,0.4);
-}
-
-.alerta{
-background:var(--alert-bg);
-border-left:4px solid #ef4444;
-padding:15px;
-border-radius:10px;
-margin-top:10px;
-}
-
-.alerta h3{
-margin-bottom:5px;
-}
-
-.tip{
-color:var(--text-muted);
-line-height:1.6;
-}
-
-@media (max-width: 768px){
-  body{ flex-direction: column; }
-  .sidebar{
-    position: relative;
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 15px;
-  }
-  .logo{ margin-bottom: 0; margin-right: auto; font-size: 20px; }
-  .menu{ flex-direction: row; flex-wrap: wrap; gap: 8px; }
-  .menu a{ padding: 8px 12px; font-size: 13px; }
-  .theme-toggle{ margin-top: 0; padding-top: 0; border-top: none; margin-left: auto; }
-  .theme-toggle button{ padding: 8px 12px; font-size: 13px; width: auto; }
-  .main{ margin-left: 0; padding: 15px; }
-  .cards{ grid-template-columns: 1fr 1fr; gap: 12px; }
-  .grid{ grid-template-columns: repeat(2,1fr); }
-  .title{ font-size: 24px; }
-}
-</style>
-
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
 </head>
-<body>
+<body data-role="coord" data-nav="alertas" data-title="Alertas">
 
-<div class="sidebar">
-<div class="logo">EduSense</div>
-<div class="menu">
-<a href="escola-dashboard.html">Dashboard</a>
-<a href="alertas.html" class="active">Alertas</a>
-<a href="relatos.html">Relatos</a>
-<a href="radar.html">Radar</a>
-<a href="turmas.html">Turmas</a>
-<a href="relatorios.html">Relatórios</a>
-<a href="configuracoes.html">Configurações</a>
-</div>
+<main id="page" class="page">
 
-<div class="theme-toggle">
-<button id="btnTema" onclick="alternarTema()">🌙 Modo escuro</button>
-</div>
-<div style="font-size:11px; color:var(--text-faint); text-align:center; padding-top:12px; margin-top:12px; border-top:1px solid var(--border);">🔒 LGPD Compliant | Privacy by Design</div>
-</div>
+  <div class="page-head">
+    <div>
+      <h1>Alertas</h1>
+      <p class="sub">Sinais gerados automaticamente a partir de check-ins, relatos, turmas e avaliações.</p>
+    </div>
+    <div class="actions">
+      <button class="btn btn-ghost" id="btnTodosVistos">Marcar todos como vistos</button>
+    </div>
+  </div>
 
-<div class="main">
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Pendentes</div><div class="stat-value" id="sPend">0</div></div>
+    <div class="stat"><div class="stat-label">Prioridade alta</div><div class="stat-value" id="sAlta">0</div></div>
+    <div class="stat"><div class="stat-label">Já vistos</div><div class="stat-value" id="sVistos">0</div></div>
+  </div>
 
-<div class="header">
-<div class="title">Alertas</div>
-</div>
+  <div class="card">
+    <div class="form-row" style="margin-bottom:6px;">
+      <select class="input" id="fNivel" style="max-width:220px;">
+        <option value="">Todas as prioridades</option>
+        <option value="alto">Alta</option>
+        <option value="medio">Média</option>
+      </select>
+      <select class="input" id="fTipo" style="max-width:240px;"><option value="">Todos os tipos</option></select>
+      <label class="check" style="margin-left:auto; align-self:center;"><input type="checkbox" id="fVistos"> Mostrar já vistos</label>
+    </div>
+    <div id="lista"></div>
+  </div>
 
-<div class="alerts">
-<h2>Alertas Recentes</h2>
-
-<div id="alertasBase"></div>
-
-</div>
-
-<div class="card">
-
-<h2>🎯 Alunos em Acompanhamento</h2>
-<p class="tip" style="margin:5px 0 15px;">Alunos marcados como 🔴 Risco em qualquer turma.</p>
-
-<div id="alunoRisco"></div>
-
-</div>
-
-</div>
+</main>
 
 <script>
+EduSense.ready(() => {
+  const E = EduSense, $ = id => document.getElementById(id);
+  const todos = E.gerarAlertas();
 
-const turmasDataBase = {"6A": [], "6B": [], "6C": [], "6D": [], "7A": [], "7B": [], "7C": [], "7D": [], "8A": [], "8B": [], "8C": [], "8D": [], "9A": [], "9B": [], "9C": [], "9D": []};
+  [...new Set(todos.map(a => a.tipo))].sort().forEach(t => { const o = document.createElement('option'); o.textContent = t; o.value = t; $('fTipo').appendChild(o); });
 
-const alunoRiscoDiv = document.getElementById("alunoRisco");
-let alunosEmRisco = [];
+  function vistos() { return E.alertasVistos(); }
+  function salvarVistos(v) { E.Store.set('alertasVistos', v); }
 
-Object.keys(turmasDataBase).forEach(chave => {
-    const salvos = JSON.parse(localStorage.getItem("turmaAlunos_" + chave));
-    const alunos = salvos || turmasDataBase[chave];
+  function render() {
+    const v = vistos();
+    const pend = todos.filter(a => !v.includes(a.id));
+    $('sPend').textContent = pend.length;
+    $('sAlta').textContent = pend.filter(a => a.nivel === 'alto').length;
+    $('sVistos').textContent = todos.length - pend.length;
 
-    alunos.forEach(a => {
-        if(a.status === "risco"){
-            alunosEmRisco.push({ nome: a.nome, chave: chave, turma: chave.charAt(0) + "º" + chave.charAt(1) });
-        }
-    });
+    const n = $('fNivel').value, t = $('fTipo').value, mv = $('fVistos').checked;
+    const lista = todos.filter(a => (!n || a.nivel === n) && (!t || a.tipo === t) && (mv || !v.includes(a.id)));
+
+    $('lista').innerHTML = lista.length ? lista.map(a => `
+      <div class="alert ${a.nivel} ${v.includes(a.id) ? 'visto' : ''}">
+        <div class="a-body">
+          <div class="item-tags" style="margin-bottom:4px;"><span class="badge ${a.nivel === 'alto' ? 'b-danger' : 'b-warn'}">${a.nivel === 'alto' ? 'Alta' : 'Média'}</span><span class="badge b-muted">${E.esc(a.tipo)}</span></div>
+          <div class="a-title">${E.esc(a.titulo)}</div>
+          <div class="a-desc">${E.esc(a.desc)}</div>
+          ${a.quando ? `<div class="a-when">${E.esc(a.quando)}</div>` : ''}
+        </div>
+        <div class="right" style="flex-direction:column; align-items:stretch;">
+          ${a.link ? `<a class="btn btn-ghost btn-sm" href="${E.esc(a.link)}">Abrir</a>` : ''}
+          <button class="btn btn-ghost btn-sm" data-id="${E.esc(a.id)}">${v.includes(a.id) ? 'Reabrir' : 'Marcar visto'}</button>
+        </div>
+      </div>`).join('') : '<div class="empty"><strong>Nenhum alerta por aqui</strong>Os alertas aparecem conforme alunos fazem check-ins e relatos.</div>';
+  }
+
+  $('lista').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    let v = vistos();
+    v = v.includes(b.dataset.id) ? v.filter(x => x !== b.dataset.id) : v.concat(b.dataset.id);
+    salvarVistos(v); render();
+  });
+  $('btnTodosVistos').addEventListener('click', () => { salvarVistos(todos.map(a => a.id)); render(); E.toast('Todos os alertas marcados como vistos.'); });
+  ['fNivel', 'fTipo', 'fVistos'].forEach(id => $(id).addEventListener('change', render));
+
+  render();
 });
-
-if(alunosEmRisco.length === 0){
-    alunoRiscoDiv.innerHTML = '<div class="alerta" style="border-left-color:#3f3f46;">Nenhum aluno em risco no momento.</div>';
-} else {
-    alunosEmRisco.forEach(a => {
-        const div = document.createElement("div");
-        div.className = "alerta";
-        div.style.cursor = "pointer";
-        div.innerHTML = `<h3>🔴 ${a.nome}</h3><p>Turma ${a.turma} — clique para ver a ficha completa.</p>`;
-        div.onclick = () => window.location.href = "aluno.html?nome=" + encodeURIComponent(a.nome) + "&turma=" + a.chave;
-        alunoRiscoDiv.appendChild(div);
-    });
-}
-
 </script>
-
-<script>
-
-const checkinsReais = JSON.parse(localStorage.getItem("checkins")) || [];
-const relatosReais = JSON.parse(localStorage.getItem("relatos")) || [];
-
-// gera alertas-resumo reais (não mais exemplos fixos)
-const alertasBaseDiv = document.getElementById("alertasBase");
-const humoresRuinsBase = ["😔", "😢"];
-let alertasBase = [];
-
-// local com mais relatos
-if(relatosReais.length > 0){
-    const porLocal = {};
-    relatosReais.forEach(r => {
-        if(r.local){ porLocal[r.local] = (porLocal[r.local] || 0) + 1; }
-    });
-    const [localTop, qtdLocal] = Object.entries(porLocal).sort((a,b) => b[1]-a[1])[0] || [];
-    if(localTop){
-        alertasBase.push(`🚨 <strong>${localTop}</strong> concentra ${qtdLocal} relato${qtdLocal===1?'':'s'} até agora.`);
-    }
-}
-
-// conta check-ins de atenção (bullying=Sim ou humor negativo)
-const qtdAtencao = checkinsReais.filter(c => c.bullying === "Sim" || humoresRuinsBase.includes(c.humor)).length;
-if(qtdAtencao >= 3){
-    alertasBase.push(`🚨 ${qtdAtencao} check-ins de atenção registrados nesta demonstração.`);
-}
-
-if(alertasBase.length === 0){
-    alertasBaseDiv.innerHTML = '<p class="tip">Nenhum alerta gerado ainda. Alertas aparecem aqui conforme alunos fazem check-ins e relatos reais.</p>';
-} else {
-    alertasBase.forEach(texto => {
-        const div = document.createElement('div');
-        div.className = 'alert';
-        div.innerHTML = texto;
-        alertasBaseDiv.appendChild(div);
-    });
-}
-
-const listaAlertas = document.querySelector('.alerts');
-const humoresRuins = ["😔", "😢"];
-
-checkinsReais.forEach(c => {
-    if(c.bullying === "Sim" || humoresRuins.includes(c.humor)){
-        const div = document.createElement('div');
-        div.className = 'alert';
-        div.innerHTML = `🆕 <strong>${c.nome}</strong> registrou um check-in de atenção` +
-            (c.local ? ` — local: ${c.local}` : '') +
-            (c.bullying === "Sim" ? ` (relatou bullying)` : '') +
-            ` — ${c.dataHora}`;
-        listaAlertas.appendChild(div);
-    }
-});
-
-relatosReais.forEach(r => {
-    const div = document.createElement('div');
-    div.className = 'alert';
-    div.innerHTML = `🆕 Novo relato de <strong>${r.nome}</strong> — ${r.tipo} em ${r.local} — ${r.dataHora}`;
-    listaAlertas.appendChild(div);
-});
-
-</script>
-
-
-<script>
-(function(){
-    const temaSalvo = localStorage.getItem("temaEduSense") || "dark";
-    if(temaSalvo === "light"){
-        document.documentElement.setAttribute("data-theme", "light");
-    }
-})();
-
-function alternarTema(){
-    const atual = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-    const novo = atual === "light" ? "dark" : "light";
-    if(novo === "light"){
-        document.documentElement.setAttribute("data-theme", "light");
-    } else {
-        document.documentElement.removeAttribute("data-theme");
-    }
-    localStorage.setItem("temaEduSense", novo);
-    atualizarBotaoTema();
-}
-
-function atualizarBotaoTema(){
-    const btn = document.getElementById("btnTema");
-    if(!btn) return;
-    const atual = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-    btn.textContent = atual === "light" ? "🌙 Modo escuro" : "☀️ Modo claro";
-}
-
-document.addEventListener("DOMContentLoaded", atualizarBotaoTema);
-</script>
-
 </body>
 </html>

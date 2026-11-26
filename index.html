@@ -3,321 +3,280 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EduSense</title>
-
+<title>EduSense — Prevenção inteligente contra bullying nas escolas</title>
+<meta name="description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+<script src="i18n.js"></script>
 <style>
-
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:'Inter',sans-serif;
+.wrap{ max-width:1120px; margin:0 auto; padding:0 24px; }
+.nav-top{ position:sticky; top:0; z-index:50; background:color-mix(in srgb,var(--bg) 88%,transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }
+.nav-top .wrap{ display:flex; align-items:center; gap:22px; height:72px; }
+.nav-top .brand{ padding:0; }
+.nav-links{ display:flex; gap:22px; margin-left:12px; }
+.nav-links a{ color:var(--text-muted); text-decoration:none; font-weight:500; font-size:14px; }
+.nav-links a:hover{ color:var(--text); }
+.nav-cta{ margin-left:auto; display:flex; gap:10px; align-items:center; }
+.hero{ padding:84px 0 70px; }
+.hero .wrap{ display:grid; grid-template-columns:1.15fr .85fr; gap:56px; align-items:center; }
+.hero h1{ font-size:56px; line-height:1.05; letter-spacing:-.02em; margin-bottom:20px; }
+.hero h1 em{ font-style:normal; color:var(--accent-text); }
+.hero p.lead{ font-size:19px; color:var(--text-muted); margin-bottom:30px; max-width:560px; }
+.hero .cta{ display:flex; gap:12px; flex-wrap:wrap; }
+.hero .note{ margin-top:18px; font-size:13px; color:var(--text-faint); }
+.mock{ background:var(--bg-card); border:1px solid var(--border); border-radius:20px; padding:22px; box-shadow:var(--shadow); }
+.mock .mock-top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:10px; }
+.mock .mock-tag{ font-size:11px; color:var(--text-faint); white-space:nowrap; }
+.sec{ padding:76px 0; border-top:1px solid var(--border); }
+.sec h2{ font-size:34px; letter-spacing:-.01em; margin-bottom:12px; }
+.sec .lead{ color:var(--text-muted); max-width:640px; margin-bottom:36px; font-size:17px; }
+.steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
+.step{ background:var(--bg-card); border:1px solid var(--border); border-radius:18px; padding:22px; }
+.step .n{ width:34px; height:34px; border-radius:10px; background:var(--info-soft); color:var(--accent-text); display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:14px; }
+.step p{ color:var(--text-muted); font-size:14px; margin-top:6px; }
+.two{ display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.two ul{ list-style:none; display:grid; gap:10px; margin-top:14px; color:var(--text-muted); }
+.two li::before{ content:"✓ "; color:#22c55e; font-weight:700; }
+.plans{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+.plan{ background:var(--bg-card); border:1px solid var(--border); border-radius:18px; padding:26px; display:flex; flex-direction:column; }
+.plan.dest{ border-color:var(--accent); }
+.plan .lim{ font-size:30px; font-weight:700; margin:10px 0 4px; }
+.plan p{ color:var(--text-muted); font-size:14px; margin-bottom:18px; flex:1; }
+.plan .alt{ text-align:center; margin-top:10px; font-size:13px; color:var(--text-faint); }
+details{ background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:16px 20px; margin-bottom:10px; }
+summary{ cursor:pointer; font-weight:600; }
+details p{ margin-top:10px; color:var(--text-muted); }
+.cta-final{ text-align:center; background:var(--bg-card); border:1px solid var(--border); border-radius:24px; padding:54px 24px; }
+.cta-final .row{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+footer{ border-top:1px solid var(--border); padding:36px 0 50px; color:var(--text-faint); font-size:14px; }
+footer .wrap{ display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+footer a{ color:var(--text-muted); text-decoration:none; margin-left:18px; }
+.fld-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media (max-width:900px){
+  .hero .wrap,.two,.plans{ grid-template-columns:1fr; }
+  .steps{ grid-template-columns:1fr 1fr; }
+  .hero h1{ font-size:38px; } .hero{ padding:44px 0; } .nav-links{ display:none; } .sec h2{ font-size:26px; }
+  .fld-row{ grid-template-columns:1fr; }
 }
-
-body{
-background:#09090b;
-color:white;
-}
-
-header{
-display:flex;
-justify-content:space-between;
-align-items:center;
-padding:25px 80px;
-border-bottom:1px solid #27272a;
-}
-
-.logo{
-display:flex;
-align-items:center;
-gap:10px;
-font-size:28px;
-font-weight:700;
-color:white;
-}
-
-.tagline{
-color:#a1a1aa;
-font-size:14px;
-}
-
-.btn{
-background:#6366f1;
-padding:14px 25px;
-border-radius:12px;
-text-decoration:none;
-color:white;
-font-weight:600;
-}
-
-.hero{
-padding:100px 80px;
-display:flex;
-justify-content:space-between;
-align-items:center;
-gap:60px;
-
-position:relative;
-overflow:hidden;
-}
-
-.hero-text{
-max-width:650px;
-}
-
-.hero-text h1{
-font-size:68px;
-line-height:1.05;
-margin-bottom:20px;
-font-weight:700;
-}
-
-.hero-text h1 span{
-color:#818cf8;
-}
-
-
-.hero-text p{
-font-size:20px;
-color:#a1a1aa;
-margin-bottom:30px;
-}
-
-.hero-card{
-background:#18181b;
-border:1px solid #27272a;
-padding:30px;
-border-radius:20px;
-width:420px;
-}
-
-.hero-card h3{
-margin-bottom:20px;
-}
-
-.fake-alert{
-background:#2a1f1f;
-border-left:4px solid #ef4444;
-padding:12px;
-border-radius:10px;
-margin-bottom:10px;
-}
-
-.stats{
-display:grid;
-grid-template-columns:repeat(3,1fr);
-gap:20px;
-padding:0 80px 80px;
-}
-
-.stat{
-background:#18181b;
-border:1px solid #27272a;
-padding:25px;
-border-radius:18px;
-text-align:center;
-}
-
-.stat h2{
-font-size:40px;
-color:#818cf8;
-margin-bottom:10px;
-}
-
-.section{
-padding:80px;
-}
-
-.section h2{
-font-size:42px;
-margin-bottom:20px;
-}
-
-.cards{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
-gap:20px;
-margin-top:30px;
-}
-
-.card{
-background:#18181b;
-border:1px solid #27272a;
-padding:25px;
-border-radius:18px;
-}
-
-.card h3{
-margin-bottom:10px;
-}
-
-footer{
-padding:40px;
-text-align:center;
-color:#a1a1aa;
-border-top:1px solid #27272a;
-}
-
-@media (max-width: 768px){
-  header{
-    padding:20px 24px;
-    flex-wrap:wrap;
-    gap:15px;
-  }
-  .hero{
-    padding:50px 24px;
-    flex-direction:column;
-    text-align:center;
-    gap:35px;
-  }
-  .hero-text h1{
-    font-size:36px;
-  }
-  .hero-text p{
-    font-size:16px;
-  }
-  .hero-card{
-    width:100%;
-  }
-  .stats{
-    grid-template-columns:1fr;
-    padding:0 24px 50px;
-  }
-  .section{
-    padding:50px 24px;
-  }
-  .section h2{
-    font-size:28px;
-  }
-}
-
+@media (max-width:640px){ .nav-cta .btn-ghost.hide-sm, .nav-cta [data-theme-toggle]{ display:none; } .nav-top .wrap{ gap:10px; } }
+@media (max-width:520px){ .steps{ grid-template-columns:1fr; } }
 </style>
 </head>
+<body data-role="public" data-title-key="meta.title" data-desc-key="meta.desc">
 
-<body>
-
-<header>
-
-<div class="logo-area">
-
-<div class="logo">
-<svg width="32" height="32" viewBox="0 0 24 24" fill="#818cf8">
-<path d="M12 2L4 5V11C4 16 7.4 20.7 12 22C16.6 20.7 20 16 20 11V5L12 2Z"/>
-</svg>
-<span>EduSense</span>
-</div>
-
-<div class="tagline">
-Prevenção inteligente para escolas
-</div>
-
-</div>
-
-<a href="login.html" class="btn">
-Acessar Plataforma
-</a>
-
+<header class="nav-top">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="EduSense"><span class="logo-chip" style="--logo-h:38px"><img class="logo-img" src="logoedu.png" alt="EduSense" onerror="this.parentNode.classList.add('logo-fallback');this.parentNode.textContent='EduSense'"></span></a>
+    <nav class="nav-links" aria-label="Seções">
+      <a href="#como-funciona" data-i18n="nav.how">Como funciona</a>
+      <a href="#perfis" data-i18n="nav.who">Para quem</a>
+      <a href="#privacidade" data-i18n="nav.privacy">Privacidade</a>
+      <a href="#planos" data-i18n="nav.plans">Planos</a>
+      <a href="#faq" data-i18n="nav.faq">Perguntas</a>
+    </nav>
+    <div class="nav-cta">
+      <span data-lang-switch></span>
+      <button class="btn btn-ghost btn-sm" data-theme-toggle></button>
+      <a class="btn btn-ghost btn-sm hide-sm" href="login.html" data-i18n="nav.login">Entrar</a>
+      <a class="btn btn-primary btn-sm" href="login.html" data-i18n="nav.signup">Criar conta</a>
+    </div>
+  </div>
 </header>
 
+<main>
+
 <section class="hero">
+  <div class="wrap">
+    <div>
+      <h1 data-i18n-html="hero.h1">O futuro da educação não pode ter <em>pontos cegos.</em></h1>
+      <p class="lead" data-i18n="hero.lead">Enquanto outros sistemas só registram problemas, o EduSense ajuda a escola a prevenir: check-ins diários, relatos seguros e alertas que mostram onde e com quem agir primeiro.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="login.html" data-i18n="hero.cta1">Começar agora</a>
+        <a class="btn btn-ghost" href="#como-funciona" data-i18n="hero.cta2">Ver como funciona</a>
+      </div>
+      <p class="note" data-i18n="hero.note">Implantação rápida · 100% adequado à LGPD e Privacy by Design</p>
+    </div>
 
-<div class="hero-text">
-
-   <h1>
-O futuro da educação não pode ter <span>pontos cegos.</span>
-</h1>
-
-<p>
-Enquanto outros sistemas registram problemas, o EduSense ajuda a preveni-los através da identificação precoce de sinais de bullying, isolamento e sofrimento emocional.
-</p>
-
-<a href="login.html" class="btn">
-Conhecer Plataforma
-</a>
-
-</div>
-
-<div class="hero-card">
-
-<h3>🚨 Alertas Inteligentes</h3>
-
-<div class="fake-alert">
-Sala Maker apresentou aumento de 73% nos relatos.
-</div>
-
-<div class="fake-alert">
-Turma 1A registrou 8 check-ins negativos consecutivos.
-</div>
-
-<div class="fake-alert">
-Risco previsto de bullying: 92%.
-</div>
-
-</div>
-
+    <div class="mock" aria-label="Exemplo ilustrativo de painel">
+      <div class="mock-top"><h3 data-i18n="mock.title">🚨 Alertas da coordenação</h3><span class="mock-tag" data-i18n="mock.tag">Exemplo ilustrativo</span></div>
+      <div class="alert"><div class="a-body"><div class="a-title" data-i18n="mock.a1t">Cantina / Refeitório concentra 4 ocorrências</div><div class="a-desc" data-i18n="mock.a1d">Considere reforçar a supervisão neste local.</div></div></div>
+      <div class="alert medio"><div class="a-body"><div class="a-title" data-i18n="mock.a2t">3 check-ins negativos seguidos</div><div class="a-desc" data-i18n="mock.a2d">Possível isolamento — abra a ficha do aluno.</div></div></div>
+      <div class="alert info"><div class="a-body"><div class="a-title" data-i18n="mock.a3t">Novo pedido de conversa</div><div class="a-desc" data-i18n="mock.a3d">Aluno pediu retorno por e-mail.</div></div></div>
+    </div>
+  </div>
 </section>
 
-<section class="stats">
-
-<div class="stat">
-<h2>482</h2>
-<p>Alunos monitorados</p>
-</div>
-
-<div class="stat">
-<h2>92%</h2>
-<p>Precisão na identificação de áreas críticas</p>
-</div>
-
-<div class="stat">
-<h2>24h</h2>
-<p>Monitoramento contínuo</p>
-</div>
-
+<section class="sec" id="como-funciona">
+  <div class="wrap">
+    <h2 data-i18n="how.h2">Como funciona</h2>
+    <p class="lead" data-i18n="how.lead">Quatro passos simples, do aluno à ação da escola.</p>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3 data-i18n="how.s1t">Check-in diário</h3><p data-i18n="how.s1d">Em menos de um minuto, o aluno diz como está e se sofreu ou viu bullying.</p></div>
+      <div class="step"><div class="n">2</div><h3 data-i18n="how.s2t">Relato seguro</h3><p data-i18n="how.s2d">Canal confidencial, com opção de envio anônimo ou pedido de conversa.</p></div>
+      <div class="step"><div class="n">3</div><h3 data-i18n="how.s3t">Alertas e radar</h3><p data-i18n="how.s3d">A plataforma cruza sinais e destaca alunos, turmas e locais que pedem atenção.</p></div>
+      <div class="step"><div class="n">4</div><h3 data-i18n="how.s4t">Ação preventiva</h3><p data-i18n="how.s4d">A coordenação acompanha cada caso até a resolução, com histórico organizado.</p></div>
+    </div>
+  </div>
 </section>
 
-<p style="text-align:center; color:#71717a; font-size:13px; margin-top:-60px; margin-bottom:60px;">
-📊 Dados ilustrativos — representam como o EduSense funcionaria em uso real
-</p>
-
-<section class="section">
-
-<h2>Como funciona?</h2>
-
-<div class="cards">
-
-<div class="card">
-<h3>📱 Check-ins Diários</h3>
-<p>Os alunos registram seu bem-estar em poucos segundos.</p>
-</div>
-
-<div class="card">
-<h3>🔒 Relatos Seguros</h3>
-<p>Canal protegido para reportar situações de risco.</p>
-</div>
-
-<div class="card">
-<h3>📊 Análise Inteligente</h3>
-<p>O sistema identifica padrões e prevê áreas críticas.</p>
-</div>
-
-<div class="card">
-<h3>🚨 Ação Preventiva</h3>
-<p>A escola recebe alertas antes que os problemas cresçam.</p>
-</div>
-
-</div>
-
+<section class="sec" id="perfis">
+  <div class="wrap">
+    <h2 data-i18n="who.h2">Feito para cada perfil</h2>
+    <p class="lead" data-i18n="who.lead">Cada pessoa vê somente o que precisa.</p>
+    <div class="two">
+      <div class="card"><h3 data-i18n="who.st">👩‍🎓 Alunos</h3>
+        <ul><li data-i18n="who.s1">Check-in rápido e sem julgamento</li><li data-i18n="who.s2">Relato anônimo ou identificado</li><li data-i18n="who.s3">Acompanhamento dos próprios relatos</li><li data-i18n="who.s4">Canais de apoio sempre à vista (CVV 188)</li></ul></div>
+      <div class="card"><h3 data-i18n="who.ct">🧑‍🏫 Coordenação</h3>
+        <ul><li data-i18n="who.c1">Dashboard com índice de segurança</li><li data-i18n="who.c2">Mapa de calor dos locais críticos</li><li data-i18n="who.c3">Gestão de turmas e ficha do aluno</li><li data-i18n="who.c4">Relatos com status e resposta por e-mail</li></ul></div>
+    </div>
+  </div>
 </section>
+
+<section class="sec" id="privacidade">
+  <div class="wrap">
+    <h2 data-i18n="priv.h2">Privacidade desde o desenho</h2>
+    <p class="lead" data-i18n="priv.lead">Trabalhamos com dados de estudantes. Por isso, privacidade não é detalhe.</p>
+    <div class="two">
+      <div class="card"><h3 data-i18n="priv.c1t">🔒 Anonimato real</h3><p class="tip" style="margin-top:8px;" data-i18n="priv.c1d">Em relatos anônimos, nem nome nem e-mail são gravados.</p></div>
+      <div class="card"><h3 data-i18n="priv.c2t">🛡️ LGPD</h3><p class="tip" style="margin-top:8px;" data-i18n-html="priv.c2d">Coleta mínima, acesso por perfil e consentimento dos responsáveis. <a href="privacidade.html">Leia a política</a>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="planos">
+  <div class="wrap">
+    <h2 data-i18n="plans.h2">Planos por porte de escola</h2>
+    <p class="lead" data-i18n="plans.lead">Valores sob consulta. Peça uma demonstração ou um piloto gratuito.</p>
+    <div class="plans">
+      <div class="plan"><h3 data-i18n="plans.p1">Pequeno porte</h3><div class="lim" data-i18n="plans.p1l">até 250</div><p data-i18n="plans.p1d">alunos monitorados. Ideal para escolas de bairro.</p>
+        <button class="btn btn-ghost btn-block" data-open-demo data-i18n="plans.cta">Solicitar demonstração</button>
+        <div class="alt"><span data-i18n="plans.mail">Prefere e-mail?</span> <a data-contact></a></div></div>
+      <div class="plan dest"><h3 data-i18n="plans.p2">Médio porte</h3><div class="lim" data-i18n="plans.p2l">até 600</div><p data-i18n="plans.p2d">alunos monitorados. Mais de uma unidade ou turno.</p>
+        <button class="btn btn-primary btn-block" data-open-demo data-i18n="plans.cta">Solicitar demonstração</button>
+        <div class="alt"><span data-i18n="plans.mail">Prefere e-mail?</span> <a data-contact></a></div></div>
+      <div class="plan"><h3 data-i18n="plans.p3">Grande porte / Redes</h3><div class="lim" data-i18n="plans.p3l">até 1.200</div><p data-i18n="plans.p3d">alunos monitorados. Redes e grupos educacionais.</p>
+        <button class="btn btn-ghost btn-block" data-open-demo data-i18n="plans.cta">Solicitar demonstração</button>
+        <div class="alt"><span data-i18n="plans.mail">Prefere e-mail?</span> <a data-contact></a></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap" style="max-width:760px;">
+    <h2 data-i18n="faq.h2">Perguntas frequentes</h2>
+    <details><summary data-i18n="faq.q1">O EduSense substitui o psicólogo da escola?</summary><p data-i18n="faq.a1">Não. Ele ajuda a enxergar sinais mais cedo e a organizar o acompanhamento. A avaliação e o cuidado continuam com profissionais.</p></details>
+    <details><summary data-i18n="faq.q2">O relato anônimo é realmente anônimo?</summary><p data-i18n="faq.a2">Sim. Quando o aluno escolhe essa opção, nome e e-mail não são salvos com o relato. Em contrapartida, a coordenação não consegue responder a ele.</p></details>
+    <details><summary data-i18n="faq.q3">Quem pode criar conta de coordenador?</summary><p data-i18n="faq.a3">Somente quem tiver o código da escola, fornecido pela direção.</p></details>
+    <details><summary data-i18n="faq.q4">Onde ficam os dados e como são protegidos?</summary><p data-i18n="faq.a4">O EduSense é projetado segundo os princípios de Privacy by Design e da LGPD (Lei nº 13.709/2018): coleta mínima, acesso restrito por perfil e relatos anônimos sem identificação. Os dados trafegam por conexão segura (HTTPS) e ficam em infraestrutura em nuvem com criptografia em repouso e controle de acesso. Não vendemos nem compartilhamos dados para publicidade, e a escola pode solicitar a exclusão ou a exportação das informações a qualquer momento.</p></details>
+    <details><summary data-i18n="faq.q5">E se houver risco imediato?</summary><p data-i18n="faq.a5">Ligue 190. Para apoio emocional, o CVV atende pelo 188, 24 horas, de graça.</p></details>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="cta-final">
+      <h2 data-i18n="cta.h2">Comece a enxergar o que antes passava despercebido</h2>
+      <p class="lead" style="margin:0 auto 26px;" data-i18n="cta.lead">Crie sua conta ou peça uma demonstração para a sua escola.</p>
+      <div class="row">
+        <a class="btn btn-primary" href="login.html" data-i18n="cta.btn">Acessar a plataforma</a>
+        <button class="btn btn-ghost" data-open-demo data-i18n="cta.btn2">Solicitar piloto gratuito</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
 
 <footer>
-
-EduSense • Desafio Lidere 2026
-
+  <div class="wrap">
+    <div>© 2026 EduSense · <a data-contact style="margin-left:0;"></a></div>
+    <div><a href="privacidade.html" data-i18n="foot.priv">Privacidade e Termos</a><a href="login.html" data-i18n="foot.login">Entrar</a></div>
+  </div>
 </footer>
 
+<!-- Modal: solicitar demonstração / piloto gratuito -->
+<div class="modal-bg hidden" id="modalDemo" role="presentation">
+  <div class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="demoTitulo">
+    <button class="modal-x" id="demoFechar" aria-label="Fechar">×</button>
+
+    <div id="demoForm">
+      <h3 id="demoTitulo" data-i18n="demo.title">Solicitar demonstração / piloto gratuito</h3>
+      <p style="margin:6px 0 18px;" data-i18n="demo.sub">Conte um pouco sobre a escola e retornaremos o quanto antes.</p>
+      <div class="form-error" id="demoErro" role="alert"></div>
+      <form id="formDemo" novalidate>
+        <div class="fld-row">
+          <div class="field"><label class="label" for="dNome" data-i18n="demo.name">Seu nome</label><input class="input" id="dNome" autocomplete="name" maxlength="80"></div>
+          <div class="field"><label class="label" for="dEscola" data-i18n="demo.school">Escola</label><input class="input" id="dEscola" autocomplete="organization" maxlength="100"></div>
+        </div>
+        <div class="field"><label class="label" for="dCargo" data-i18n="demo.role">Cargo</label><input class="input" id="dCargo" maxlength="60" data-i18n-ph="demo.role.ph" placeholder="Ex.: Diretor(a), Coordenador(a)"></div>
+        <div class="field"><label class="label" for="dContato" data-i18n="demo.contact">WhatsApp ou e-mail</label><input class="input" id="dContato" autocomplete="email" maxlength="80" data-i18n-ph="demo.contact.ph" placeholder="(11) 90000-0000 ou voce@escola.com.br"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="demoCancelar" data-i18n="demo.cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="demoEnviar" data-i18n="demo.send">Enviar solicitação</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="demoOk" class="modal-ok hidden">
+      <div class="big">✅</div>
+      <h3 data-i18n="demo.ok.t" style="margin:8px 0;">Solicitação recebida!</h3>
+      <p id="demoOkTxt"></p>
+      <button class="btn btn-primary" id="demoOkFechar" data-i18n="demo.close">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+EduSense.ready(() => {
+  const E = EduSense, $ = id => document.getElementById(id);
+  const t = (k, d) => (window.I18n ? I18n.t(k, d) : d);
+  const modal = $('modalDemo');
+  let ultimoFoco = null;
+
+  function abrir() {
+    ultimoFoco = document.activeElement;
+    $('demoForm').classList.remove('hidden'); $('demoOk').classList.add('hidden'); $('demoErro').style.display = 'none';
+    modal.classList.remove('hidden');
+    setTimeout(() => $('dNome').focus(), 30);
+  }
+  function fechar() { modal.classList.add('hidden'); if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus(); }
+
+  document.querySelectorAll('[data-open-demo]').forEach(b => b.addEventListener('click', abrir));
+  ['demoFechar', 'demoCancelar', 'demoOkFechar'].forEach(id => $(id).addEventListener('click', fechar));
+  modal.addEventListener('click', e => { if (e.target === modal) fechar(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) fechar(); });
+
+  const contatoValido = v => E.validEmail(v) || v.replace(/\D/g, '').length >= 10;
+
+  $('formDemo').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const d = { nome: $('dNome').value.trim(), escola: $('dEscola').value.trim(), cargo: $('dCargo').value.trim(), contato: $('dContato').value.trim(), idioma: window.I18n ? I18n.get() : 'pt' };
+    const erro = $('demoErro');
+    if (!d.nome || !d.escola || !d.cargo || !d.contato) { erro.textContent = t('demo.err'); erro.style.display = 'block'; return; }
+    if (!contatoValido(d.contato)) { erro.textContent = t('demo.err.contact'); erro.style.display = 'block'; return; }
+    erro.style.display = 'none';
+    $('demoEnviar').disabled = true;
+    await E.enviarSolicitacao(d);
+    $('demoEnviar').disabled = false;
+    $('demoOkTxt').textContent = t('demo.ok.d').replace('{nome}', d.nome.split(' ')[0]).replace('{escola}', d.escola);
+    $('demoForm').classList.add('hidden'); $('demoOk').classList.remove('hidden');
+    $('formDemo').reset();
+  });
+
+  // se o idioma mudar com o modal de sucesso aberto, fecha para não deixar texto desatualizado
+  document.addEventListener('idioma', () => { if (!$('demoOk').classList.contains('hidden')) fechar(); });
+});
+</script>
 </body>
 </html>

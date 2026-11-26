@@ -3,187 +3,99 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Avaliação do Aluno</title>
-
-<style>
-
-body{
-background:#09090b;
-color:white;
-display:flex;
-justify-content:center;
-align-items:center;
-min-height:100vh;
-padding:20px;
-font-family:Arial,sans-serif;
-}
-
-.container{
-width:100%;
-max-width:800px;
-}
-
-.card{
-background:#18181b;
-border:1px solid #27272a;
-border-radius:20px;
-padding:30px;
-}
-
-h1{
-color:#818cf8;
-margin-bottom:10px;
-}
-
-.subtitulo{
-color:#a1a1aa;
-margin-bottom:20px;
-}
-
-select,
-textarea{
-width:100%;
-padding:15px;
-background:#09090b;
-color:white;
-border:1px solid #27272a;
-border-radius:12px;
-margin-top:8px;
-margin-bottom:20px;
-}
-
-button{
-width:100%;
-padding:15px;
-background:#6366f1;
-border:none;
-border-radius:12px;
-color:white;
-font-weight:600;
-cursor:pointer;
-}
-
-button:hover{
-background:#4f46e5;
-}
-
-</style>
-
+<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<title>Avaliação do aluno — EduSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
 </head>
+<body data-role="coord" data-nav="relatorios" data-title="Avaliação do aluno">
 
-<body>
+<main id="page" class="page" style="max-width:760px;">
 
-<div class="container">
+  <div class="crumb"><a href="relatorios.html">← Voltar para Relatórios</a></div>
+  <div class="page-head">
+    <div>
+      <h1>Avaliação do aluno</h1>
+      <p class="sub">Registre observações comportamentais. Elas alimentam a ficha do aluno e os alertas.</p>
+    </div>
+  </div>
 
-<div class="card">
+  <div class="card">
+    <div id="vazio" class="empty hidden"><strong>Nenhum aluno cadastrado</strong>Cadastre alunos em <a href="turmas.html">Turmas</a> para poder avaliá-los.</div>
 
-<a href="relatorios.html" style="color:#818cf8; text-decoration:none; font-size:14px;">← Voltar para Relatórios</a>
+    <div id="form">
+      <div class="field">
+        <label class="label" for="aluno">Aluno</label>
+        <select class="input" id="aluno"></select>
+      </div>
+      <div class="grid-2" style="margin-bottom:0;">
+        <div class="field">
+          <label class="label" for="participacao">Participação</label>
+          <select class="input" id="participacao"><option>Muito Alta</option><option>Alta</option><option selected>Normal</option><option>Baixa</option><option>Muito Baixa</option></select>
+        </div>
+        <div class="field">
+          <label class="label" for="interacao">Interação social</label>
+          <select class="input" id="interacao"><option>Muito Boa</option><option>Boa</option><option selected>Normal</option><option>Baixa</option><option>Muito Baixa</option></select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="mudanca">Mudança de comportamento?</label>
+        <select class="input" id="mudanca"><option>Não</option><option>Sim</option></select>
+      </div>
+      <div class="field">
+        <label class="label" for="obs">Observações <span class="opt">(opcional)</span></label>
+        <textarea class="input" id="obs" maxlength="800" placeholder="Descreva o que você percebeu em sala..."></textarea>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnSalvar">Salvar avaliação</button>
+    </div>
+  </div>
 
-<h1 style="margin-top:15px;">Avaliação do Aluno</h1>
-<p class="subtitulo">
-Registre observações comportamentais dos estudantes.
-</p>
-
-<label>Aluno:</label>
-
-<select id="aluno">
-</select>
-
-<br><br>
-
-<label>Participação:</label>
-
-<select id="participacao">
-<option>Muito Alta</option>
-<option>Alta</option>
-<option>Normal</option>
-<option>Baixa</option>
-<option>Muito Baixa</option>
-</select>
-
-<br><br>
-
-<label>Interação Social:</label>
-
-<select id="interacao">
-<option>Muito Boa</option>
-<option>Boa</option>
-<option>Normal</option>
-<option>Baixa</option>
-<option>Muito Baixa</option>
-</select>
-
-<br><br>
-
-<label>Mudança de comportamento?</label>
-
-<select id="mudanca">
-<option>Não</option>
-<option>Sim</option>
-</select>
-
-<br><br>
-
-<label>Observações:</label>
-
-<br>
-
-<textarea id="obs" rows="6" cols="50"></textarea>
-
-<br><br>
-
-<button onclick="salvarAvaliacao()">
-Salvar Avaliação
-</button>
+</main>
 
 <script>
-const turmasDataBase = {"6A": [], "6B": [], "6C": [], "6D": [], "7A": [], "7B": [], "7C": [], "7D": [], "8A": [], "8B": [], "8C": [], "8D": [], "9A": [], "9B": [], "9C": [], "9D": []};
+EduSense.ready(() => {
+  const E = EduSense, $ = id => document.getElementById(id);
+  const p = new URLSearchParams(location.search);
 
-const alunoSelect = document.getElementById("aluno");
+  let total = 0;
+  E.turmaKeys().forEach(k => {
+    const al = E.getTurma(k); if (!al.length) return;
+    const g = document.createElement('optgroup'); g.label = E.nomeTurma(k);
+    al.forEach(a => { const o = document.createElement('option'); o.value = k + '|' + a.nome; o.textContent = a.nome; g.appendChild(o); total++; });
+    $('aluno').appendChild(g);
+  });
 
-Object.keys(turmasDataBase).sort().forEach(chave => {
-    const salvos = JSON.parse(localStorage.getItem("turmaAlunos_" + chave));
-    const alunos = salvos || turmasDataBase[chave];
+  if (!total) { $('form').classList.add('hidden'); $('vazio').classList.remove('hidden'); return; }
 
-    if(alunos.length === 0) return;
+  if (p.get('turma') && p.get('nome')) $('aluno').value = p.get('turma') + '|' + p.get('nome');
 
-    const optgroup = document.createElement("optgroup");
-    optgroup.label = chave.charAt(0) + "º" + chave.charAt(1);
-
-    alunos.forEach(a => {
-        const opt = document.createElement("option");
-        opt.textContent = a.nome;
-        optgroup.appendChild(opt);
-    });
-
-    alunoSelect.appendChild(optgroup);
+  $('btnSalvar').addEventListener('click', () => {
+    const [turma, nome] = $('aluno').value.split('|');
+    const dados = E.getTurma(turma).find(a => a.nome === nome);
+    const av = {
+      id: E.uid(), aluno: nome, turma, email: dados ? dados.email || '' : '',
+      participacao: $('participacao').value, interacao: $('interacao').value, mudanca: $('mudanca').value,
+      obs: $('obs').value.trim(), dataHora: E.agora()
+    };
+    const hist = E.Store.get('avaliacoes', []); hist.push(av);
+    E.Store.set('avaliacoes', hist);
+    E.Store.set('ultimaAvaliacao', av);   // compatibilidade
+    E.toast('Avaliação salva. Levando você aos alertas...');
+    setTimeout(() => location.href = 'alertas.html', 900);
+  });
 });
 </script>
-
-<script>
-
-function salvarAvaliacao(){
-
-const avaliacao = {
-aluno: document.getElementById("aluno").value,
-participacao: document.getElementById("participacao").value,
-interacao: document.getElementById("interacao").value,
-mudanca: document.getElementById("mudanca").value,
-obs: document.getElementById("obs").value
-};
-
-localStorage.setItem(
-"ultimaAvaliacao",
-JSON.stringify(avaliacao)
-);
-
-alert("Avaliação salva! Você será levado para a tela de Alertas.");
-window.location.href = "alertas.html";
-
-}
-
-</script>
-</div>
-</div>
 </body>
 </html>

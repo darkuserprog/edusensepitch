@@ -3,213 +3,195 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EduSense Login</title>
-
+<title>Entrar — EduSense</title>
+<meta name="description" content="Acesse sua conta EduSense: check-ins, relatos seguros e alertas contra bullying nas escolas.">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-<style>
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:'Inter',sans-serif;
-}
-
-body{
-background:#09090b;
-height:100vh;
-display:flex;
-justify-content:center;
-align-items:center;
-color:white;
-}
-
-.container{
-width:400px;
-background:#18181b;
-border:1px solid #27272a;
-padding:35px;
-border-radius:20px;
-}
-
-.logo{
-text-align:center;
-font-size:32px;
-font-weight:700;
-color:#818cf8;
-margin-bottom:10px;
-}
-
-.subtitle{
-text-align:center;
-color:#a1a1aa;
-margin-bottom:30px;
-}
-
-.tabs{
-display:flex;
-gap:10px;
-margin-bottom:20px;
-}
-
-.tab{
-flex:1;
-padding:12px;
-border:none;
-border-radius:10px;
-cursor:pointer;
-background:#27272a;
-color:white;
-font-weight:600;
-}
-
-.active{
-background:#6366f1;
-}
-
-input{
-width:100%;
-padding:14px;
-margin-bottom:15px;
-background:#09090b;
-border:1px solid #27272a;
-border-radius:10px;
-color:white;
-}
-
-.login-btn{
-width:100%;
-padding:14px;
-background:#6366f1;
-border:none;
-border-radius:10px;
-color:white;
-font-weight:600;
-cursor:pointer;
-}
-
-.login-btn:hover{
-background:#4f46e5;
-}
-
-@media (max-width: 480px){
-  .container{
-    width:90%;
-    padding:25px;
-  }
-}
-</style>
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+<script src="i18n.js"></script>
 </head>
+<body data-role="public">
 
-<body>
+<div class="auth">
 
-<div class="container">
+  <aside class="auth-side">
+    <a class="brand" href="index.html" aria-label="EduSense"><span class="logo-chip" style="--logo-h:46px"><img class="logo-img" src="logoedu.png" alt="EduSense" onerror="this.parentNode.classList.add('logo-fallback');this.parentNode.textContent='EduSense'"></span></a>
+    <h2 data-i18n="login.side.h">Perceba os sinais antes que virem crise.</h2>
+    <p data-i18n="login.side.p">Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.</p>
+    <ul>
+      <li data-i18n="login.side.l1">🔒 Relatos anônimos de verdade — o nome não é salvo.</li>
+      <li data-i18n="login.side.l2">📬 Retorno por e-mail quando o aluno pedir conversa.</li>
+      <li data-i18n="login.side.l3">📊 Painel por turma, local e tipo de ocorrência.</li>
+    </ul>
+  </aside>
 
-<div class="logo">EduSense</div>
-<div class="subtitle">
-Previna. Identifique. Proteja.
-</div>
+  <main class="auth-main">
+    <div class="auth-top"><span data-lang-switch></span><button class="btn btn-ghost btn-sm" data-theme-toggle></button></div>
 
-<div class="tabs">
-<button class="tab active" id="alunoBtn">Aluno</button>
-<button class="tab" id="coordBtn">Coordenador</button>
-</div>
+    <div class="auth-card">
 
-<input type="text" placeholder="Digite seu nome" id="campoNome">
+      <h1 id="titulo" data-i18n="login.title.in">Entrar</h1>
+      <p class="tip" id="subtitulo" style="margin-bottom:22px;" data-i18n="login.sub.in">Acesse sua conta EduSense.</p>
 
-<select id="campoTurma" style="width:100%; padding:14px; margin-bottom:15px; background:#09090b; border:1px solid #27272a; border-radius:10px; color:white;">
-<option value="">Selecione sua turma</option>
-</select>
+      <div class="seg" id="segModo" style="margin-bottom:12px;">
+        <button type="button" class="seg-btn selected" data-modo="entrar" data-i18n="login.tab.in">Entrar</button>
+        <button type="button" class="seg-btn" data-modo="criar" data-i18n="login.tab.up">Criar conta</button>
+      </div>
+      <div class="seg" id="segTipo" style="margin-bottom:22px;">
+        <button type="button" class="seg-btn selected" data-tipo="aluno" data-i18n="login.role.student">Sou aluno</button>
+        <button type="button" class="seg-btn" data-tipo="coordenador" data-i18n="login.role.coord">Sou coordenador</button>
+      </div>
 
-<input type="password" placeholder="Senha" id="campoSenha">
+      <div class="form-error" id="erro" role="alert"></div>
 
-<button class="login-btn" onclick="entrar()">
-Entrar
-</button>
+      <form id="form" novalidate>
+
+        <div class="field" data-so="criar">
+          <label class="label" for="nome" data-i18n="login.name">Nome completo</label>
+          <input class="input" id="nome" type="text" autocomplete="name" maxlength="80">
+        </div>
+
+        <div class="field">
+          <label class="label" for="email" data-i18n="login.email">E-mail</label>
+          <input class="input" id="email" type="email" autocomplete="email" placeholder="voce@email.com">
+        </div>
+
+        <div class="field" data-so="criar aluno">
+          <label class="label" for="turma" data-i18n="login.class">Turma</label>
+          <select class="input" id="turma"><option value="" data-i18n="login.class.ph">Selecione sua turma</option></select>
+        </div>
+
+        <div class="field" data-so="criar coordenador">
+          <label class="label" for="codigo" data-i18n="login.code">Código da escola</label>
+          <input class="input" id="codigo" type="text" autocomplete="off" placeholder="Fornecido pela direção" data-i18n-ph="login.code.ph">
+        </div>
+
+        <div class="field">
+          <label class="label" for="senha" data-i18n="login.pass">Senha</label>
+          <input class="input" id="senha" type="password" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" data-i18n-ph="login.pass.ph">
+        </div>
+
+        <div class="field" data-so="criar">
+          <label class="label" for="confirmar" data-i18n="login.pass2">Confirmar senha</label>
+          <input class="input" id="confirmar" type="password" autocomplete="new-password">
+        </div>
+
+        <div class="field" data-so="criar">
+          <label class="check"><input type="checkbox" id="aceite"><span data-i18n-html="login.accept">Li e aceito a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a> (LGPD).</span></label>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="btnEnviar" type="submit">Entrar</button>
+      </form>
+
+      <div class="auth-links">
+        <a href="#" id="esqueci" data-i18n="login.forgot">Esqueci minha senha</a>
+        <a href="index.html" data-i18n="nav.back">← Voltar ao site</a>
+      </div>
+
+      <div class="demo-box">
+        <p class="faint" data-i18n="login.demo.lbl">Acesso rápido para demonstração e testes:</p>
+        <div class="seg">
+          <button type="button" class="btn btn-ghost btn-sm" data-demo="aluno" data-i18n="login.demo.student">Explorar como aluno</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-demo="coordenador" data-i18n="login.demo.coord">Explorar como coordenador</button>
+        </div>
+      </div>
+
+    </div>
+  </main>
 
 </div>
 
 <script>
+EduSense.ready(() => {
+  const E = EduSense;
+  const $ = id => document.getElementById(id);
+  const t = (k, d) => (window.I18n ? I18n.t(k, d) : d);
 
-let tipo = "aluno";
+  let modo = 'entrar', tipo = 'aluno';
 
-const alunoBtn = document.getElementById("alunoBtn");
-const coordBtn = document.getElementById("coordBtn");
-const campoTurma = document.getElementById("campoTurma");
+  // já logado? vai direto para a área certa
+  const logado = E.Auth.current();
+  if (logado) { location.replace(E.Auth.home(logado.tipo)); return; }
 
-alunoBtn.onclick = () => {
-tipo = "aluno";
-alunoBtn.classList.add("active");
-coordBtn.classList.remove("active");
-campoTurma.style.display = "block";
-};
+  // turmas (respeita Ensino Médio quando ativado)
+  E.turmaKeys().forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = E.nomeTurma(k); $('turma').appendChild(o); });
 
-coordBtn.onclick = () => {
-tipo = "coordenador";
-coordBtn.classList.add("active");
-alunoBtn.classList.remove("active");
-campoTurma.style.display = "none";
-};
+  function destino(user) {
+    const next = new URLSearchParams(location.search).get('next');
+    const ok = next && /^[a-z0-9-]+\.html(\?[^\s]*)?$/i.test(next);
+    const permitido = ok && ((user.tipo === 'coordenador') === /^(escola-dashboard|alertas|relatos|radar|turmas|turma|relatorios|configuracoes|aluno|professor-avaliacao)\.html/i.test(next));
+    return permitido ? next : E.Auth.home(user.tipo);
+  }
 
-const turmasDataBase = {"6A": [], "6B": [], "6C": [], "6D": [], "7A": [], "7B": [], "7C": [], "7D": [], "8A": [], "8B": [], "8C": [], "8D": [], "9A": [], "9B": [], "9C": [], "9D": []};
+  function render() {
+    const entrar = modo === 'entrar';
+    $('titulo').textContent = t(entrar ? 'login.title.in' : 'login.title.up');
+    $('subtitulo').textContent = t(entrar ? 'login.sub.in' : 'login.sub.up');
+    $('btnEnviar').textContent = t(entrar ? 'login.title.in' : 'login.title.up');
+    $('senha').autocomplete = entrar ? 'current-password' : 'new-password';
+    document.querySelectorAll('[data-so]').forEach(el => {
+      const regras = el.dataset.so.split(' ');
+      el.classList.toggle('hidden', !regras.every(r => r === modo || r === tipo));
+    });
+    $('erro').style.display = 'none';
+  }
 
-Object.keys(turmasDataBase).sort().forEach(chave => {
-    const opt = document.createElement("option");
-    opt.value = chave;
-    opt.textContent = chave.charAt(0) + "º" + chave.charAt(1);
-    campoTurma.appendChild(opt);
+  $('segModo').addEventListener('click', e => {
+    const b = e.target.closest('[data-modo]'); if (!b) return;
+    modo = b.dataset.modo;
+    $('segModo').querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('selected', x === b));
+    render();
+  });
+  $('segTipo').addEventListener('click', e => {
+    const b = e.target.closest('[data-tipo]'); if (!b) return;
+    tipo = b.dataset.tipo;
+    $('segTipo').querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('selected', x === b));
+    render();
+  });
+
+  function mostrarErro(r) {
+    const msg = r.cod ? t('err.' + r.cod, r.erro) : r.erro;
+    const e = $('erro'); e.textContent = msg; e.style.display = 'block';
+  }
+
+  $('form').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    $('erro').style.display = 'none';
+    $('btnEnviar').disabled = true;
+    const dados = { tipo, email: $('email').value, senha: $('senha').value };
+    let r;
+    if (modo === 'entrar') {
+      r = await E.Auth.login(dados);
+    } else {
+      r = await E.Auth.register(Object.assign(dados, { nome: $('nome').value, turma: $('turma').value, codigo: $('codigo').value, confirmar: $('confirmar').value, aceite: $('aceite').checked }));
+    }
+    $('btnEnviar').disabled = false;
+    if (!r.ok) { mostrarErro(r); return; }
+    location.href = destino(r.user);
+  });
+
+  $('esqueci').addEventListener('click', e => { e.preventDefault(); E.toast(t('login.forgot.msg'), 'info'); });
+
+  document.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => {
+    const u = E.Auth.demo(b.dataset.demo);
+    location.href = E.Auth.home(u.tipo);
+  }));
+
+  // ao trocar o idioma, atualiza os textos montados por script e o rótulo da turma
+  document.addEventListener('idioma', render);
+
+  render();
 });
-
-function entrar(){
-
-const usuario = document.getElementById("campoNome").value.trim() || "Aluno Demo";
-
-if(tipo === "coordenador"){
-    const senha = document.getElementById("campoSenha").value.trim();
-    if(senha !== "1234"){
-        alert("Senha incorreta. Tente novamente.");
-        return;
-    }
-}
-
-localStorage.setItem("usuarioLogado", usuario);
-localStorage.setItem("tipoUsuario", tipo);
-
-if(tipo === "aluno"){
-
-    const turma = campoTurma.value;
-
-    if(!turma){
-        alert("Selecione sua turma para continuar.");
-        return;
-    }
-
-    localStorage.setItem("turmaAluno", turma);
-
-    const chaveStorage = "turmaAlunos_" + turma;
-    let alunosTurma = JSON.parse(localStorage.getItem(chaveStorage));
-
-    if(!alunosTurma){
-        alunosTurma = turmasDataBase[turma] || [];
-    }
-
-    const jaExiste = alunosTurma.some(a => a.nome.toLowerCase() === usuario.toLowerCase());
-
-    if(!jaExiste){
-        alunosTurma.push({ nome: usuario, status: "bem" });
-        localStorage.setItem(chaveStorage, JSON.stringify(alunosTurma));
-    }
-
-    window.location.href = "aluno-checkin.html";
-}
-else{
-    window.location.href = "escola-dashboard.html";
-}
-
-}
-
 </script>
-
 </body>
 </html>
