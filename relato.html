@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </head>
 <body data-role="aluno" data-nav="relato" data-title="Relato">
@@ -161,7 +162,7 @@ EduSense.ready(() => {
     if (!anonimo && descricao.length < 15) return erro('Conte um pouco mais sobre o que aconteceu (mínimo de 15 caracteres) para a coordenação conseguir ajudar.');
     if (!anonimo && email && !E.validEmail(email)) return erro('O e-mail para retorno parece inválido.');
     if (!anonimo && $('chkConversar').checked && !email && !u.email) return erro('Para pedir conversa, informe um e-mail de retorno.');
-    if (!$('chkVerdade').checked) return erro('Confirme que o relato é verdadeiro para enviar.');
+    if (!$('chkVerdade').checked) return erro('Confirme que este relato é verdadeiro para enviar.');
 
     const relato = {
       id: E.uid(),
@@ -177,6 +178,22 @@ EduSense.ready(() => {
 
     const lista = E.getRelatos(); lista.push(relato);
     if (!E.saveRelatos(lista)) return erro('Não foi possível salvar neste navegador. Tente novamente.');
+
+    const turmaRelato = (anonimo ? '' : sala) || u.turma || E.Store.str('turmaAluno') || '';
+
+    if (window.sb) {
+      const textoRelato = anonimo
+        ? `Anônimo | Local: ${local} | Tipo: ${tipo}`
+        : [descricao, `Local: ${local}`, sala ? `Sala: ${sala}` : '', relato.conversar ? 'Pediu conversa: Sim' : ''].filter(Boolean).join(' | ');
+
+      window.sb.from('relatos_anonimos').insert([{
+        turma: turmaRelato,
+        categoria: tipo,
+        relato: textoRelato
+      }]).then(({ error }) => {
+        if (error) console.warn('Erro ao enviar relato para o Supabase:', error);
+      });
+    }
 
     // relato identificado: o nível do aluno sobe conforme a regra E.statusAposRelato (nunca rebaixa o que a coordenação definiu)
     if (!anonimo) {

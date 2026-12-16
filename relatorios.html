@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </head>
 <body data-role="coord" data-nav="relatorios" data-title="Relatórios">
@@ -87,8 +88,7 @@ EduSense.ready(() => {
     const checkins = E.getCheckins().filter(c => noPeriodo(c.dataHora, dias));
     const r = E.resumo();
 
-    $('iAlunos').textContent = r.total; $('iAlunosSub').textContent = 'Em ' + E.turmaKeys().length + ' turmas';
-    $('iIndice').textContent = r.total ? Math.round(r.bem / r.total * 100) + '%' : '—';
+    $('iAlunos').textContent = r.total; $('iAlunosSub').textContent = 'Em ' + E.turmaKeys().length + ' turmas';$('iIndice').textContent = r.total ? Math.round(r.bem / r.total * 100) + '%' : '—';
     $('iRisco').textContent = r.risco; $('iObs').textContent = r.obs + ' em observação';
 
     const anon = relatos.filter(x => x.anonimo).length;

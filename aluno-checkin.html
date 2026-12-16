@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </head>
 <body data-role="aluno" data-nav="aluno-checkin" data-title="Check-in">
@@ -122,8 +123,26 @@ EduSense.ready(() => {
     const lista = E.getCheckins(); lista.push(checkin);
     if (!E.Store.set('checkins', lista)) return erro('Não foi possível salvar neste navegador. Tente novamente.');
 
-    // atualiza o status do aluno na turma (só sobe, nunca rebaixa o que o coordenador definiu)
     const turma = u.turma || E.Store.str('turmaAluno');
+
+    if (window.sb) {
+      const resumo = [
+        checkin.observacoes,
+        `Seguro: ${checkin.seguro}`,
+        `Conversar: ${checkin.conversar}`
+      ].filter(Boolean).join(' | ');
+
+      window.sb.from('checkins').insert([{
+        turma: turma || '',
+        humor: checkin.humor,
+        nivel_energia: null,
+        mensagem: resumo
+      }]).then(({ error }) => {
+        if (error) console.warn('Erro ao enviar check-in para o Supabase:', error);
+      });
+    }
+
+    // atualiza o status do aluno na turma (só sobe, nunca rebaixa o que o coordenador definiu)
     if (turma) {
       const alunos = E.getTurma(turma);
       const i = alunos.findIndex(a => (u.email && a.email && E.lower(a.email) === E.lower(u.email)) || E.lower(a.nome) === E.lower(u.nome));

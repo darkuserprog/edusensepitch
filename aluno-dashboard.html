@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </head>
 <body data-role="aluno" data-nav="aluno-dashboard" data-title="Meu painel">
@@ -71,7 +72,6 @@ EduSense.ready(() => {
   $('saudacao').textContent = 'Olá, ' + u.nome.split(' ')[0] + ' 👋';
   const escola = E.Escolas.atual();
   $('subSaudacao').textContent = [escola ? escola.nome : '', u.turma ? 'Turma ' + E.nomeTurma(u.turma) : ''].filter(Boolean).join(' · ') || 'Bem-vindo ao seu painel de bem-estar.';
-
 
   const meus = E.getCheckins().filter(c => E.ehDoUsuario(c, u));
   $('totalCheckins').textContent = meus.length;

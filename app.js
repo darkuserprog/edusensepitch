@@ -21,6 +21,9 @@
 /* ---------- configuração central ---------- */
 const CFG = {
   produto: 'EduSense',
+  // Supabase: a chave publishable/anon é pública por design; a segurança vem do RLS. NUNCA coloque a service_role/secret key aqui.
+  supabaseUrl: 'https://psmkcpibiakeqmlrxfib.supabase.co',
+  supabaseKey: 'sb_publishable_-_uXuaYajvV_OAu1Zxasfg_LqXqDkcA',
   emailContato: 'contatoedusense@gmail.com',
   // Pedidos de demonstração chegam neste e-mail via FormSubmit (serviço gratuito). Na primeira vez, o FormSubmit
   // envia um e-mail de ativação para o endereço acima: clique no link uma única vez.
@@ -46,6 +49,19 @@ const CFG = {
   }
 };
 const HUM_RUINS = ['😔', '😢'];
+
+/* ---------- Supabase (inicialização segura) ----------
+   Se o SDK não carregou (sem rede, bloqueado, <script> ausente) ou o createClient falhar, window.sb fica null
+   e o site continua funcionando normalmente com o localStorage. Sempre use: if (EduSense.sb) { ... } */
+function iniciarSupabase() {
+  try {
+    if (w.sb && typeof w.sb.from === 'function') return w.sb;                       // já criado (evita duplicar)
+    const lib = w.supabase;
+    if (!lib || typeof lib.createClient !== 'function') { console.warn('[EduSense] SDK do Supabase não carregado; seguindo em modo local.'); return null; }
+    return lib.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+  } catch (e) { console.warn('[EduSense] Falha ao iniciar o Supabase; seguindo em modo local.', e); return null; }
+}
+w.sb = iniciarSupabase();
 
 /* ---------- storage ---------- */
 /* Multi-tenancy no localStorage: dados da escola ficam em "t:<escolaId>:<chave>".
@@ -650,8 +666,6 @@ const Auth = {
     if (user.tipo === 'aluno' && user.escolaId && user.turma) adicionarAlunoTurma(user.turma, { nome: user.nome, email: user.email, status: 'bem' });
     return { ok: true, user };
   },
-  /* validarCodigoAluno / vincularAluno: SUPABASE: rpc('validar_codigo_aluno') e update de `profiles` (school_id, turma).
-     Hoje o cadastro do aluno já valida tudo em 1 etapa; vincularAluno fica de reserva para contas antigas sem escola. */
   validarCodigoAluno(codigo) {
     const e = Escolas.porCodigoAluno(codigo);
     if (!e) return { ok: false, cod: 'codigoAluno', erro: 'Código da escola inválido. Confira com a coordenação (formato EDU-0000).' };
@@ -686,7 +700,6 @@ const Auth = {
     return u;
   }
 };
-
 
 /* ---------- contato comercial: pedido de demonstração / piloto ---------- */
 async function enviarSolicitacao(d) {
@@ -792,24 +805,42 @@ function guard() {
   if (!e || !e.ativa) { SESSAO.forEach(Store.del); location.replace('login.html?msg=' + (e ? 'inativa' : 'semescola')); return false; }
   return true;
 }
+let bloqueado = false;   // true quando a guarda redirecionou (login/vínculo): os scripts das páginas não devem rodar
 function boot() {
-  if (!guard()) return;
-  buildShell();
-  const papel = document.body.dataset.role;
-  if (papel === 'coord' || papel === 'aluno') EduSenseAI.montarAssistente(papel);
-  document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', alternarTema));
-  atualizarBotoesTema();
-  document.querySelectorAll('[data-contact]').forEach(a => { a.href = 'mailto:' + CFG.emailContato; if (!a.dataset.keep) a.textContent = CFG.emailContato; });
-  document.body.classList.add('ready');
+  if (!guard()) { bloqueado = true; return; }
+  try {
+    buildShell();
+    const papel = document.body.dataset.role;
+    if (papel === 'coord' || papel === 'aluno') EduSenseAI.montarAssistente(papel);
+    document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', alternarTema));
+    atualizarBotoesTema();
+    document.querySelectorAll('[data-contact]').forEach(a => { a.href = 'mailto:' + CFG.emailContato; if (!a.dataset.keep) a.textContent = CFG.emailContato; });
+  } catch (e) {
+    console.error('[EduSense] Erro na inicialização da página:', e);
+  } finally {
+    document.body.classList.add('ready');   // a página nunca fica em branco por causa de um erro no shell/assistente
+  }
 }
 function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
 ready(boot);
+// usado pelas páginas: só executa se a guarda de acesso liberou a tela
+function readyPagina(fn) { ready(() => { if (!bloqueado) fn(); }); }
 
 w.EduSense = {
   CFG, Store, esc, uid, validEmail, agora, initials, lower, parseData, ts, diasAtras, pontosHumor, baixar, csv, mailto, icon, logoHTML, getLocais, gruposTurmas, ensinoMedioAtivo, configEscola, enviarSolicitacao,
   Auth, turmaKeys, nomeTurma, getTurma, setTurma, todosAlunos, resumo, adicionarAlunoTurma, fichaLink,
   getRelatos, saveRelatos, getCheckins, getAvaliacoes, ehDoUsuario, ocorrenciasPorLocal, gerarAlertas, alertasVistos,
-  toast, confirmar, ready, alternarTema, temaAtual, atualizarBotoesTema, HUM_RUINS,
+  toast, confirmar, ready: readyPagina, sb: w.sb, supabaseOk: () => !!w.sb, alternarTema, temaAtual, atualizarBotoesTema, HUM_RUINS,
   Escolas, Admin, statusAposRelato, AI: EduSenseAI, gerarResumoIA, limiteAlunos: () => Escolas.limite(Escolas.atual())
 };
 })(window);
+async function salvarCheckinSupabase(dados) {
+  if (!window.sb) return;
+  const { error } = await window.sb.from('checkins').insert([{
+    turma: dados.turma,
+    humor: dados.humor,
+    nivel_energia: Number(dados.nivel_energia),
+    mensagem: dados.mensagem
+  }]);
+  if (error) console.warn('Erro ao salvar check-in no Supabase:', error);
+}

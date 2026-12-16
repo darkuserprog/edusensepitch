@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <style>
@@ -280,81 +281,4 @@ footer a{ color:var(--text-muted); text-decoration:none; margin-left:18px; }
     <div id="demoOk" class="modal-ok hidden">
       <div class="big">✅</div>
       <h3 data-i18n="demo.ok.t" style="margin:8px 0;">Solicitação recebida!</h3>
-      <p id="demoOkTxt"></p>
-      <div id="demoMailBox" class="hidden" style="margin:14px 0;">
-        <p class="faint" data-i18n="demo.ok.mailtxt" style="margin-bottom:8px;">Não conseguimos confirmar o envio automático. Para garantir, mande também por e-mail:</p>
-        <a class="btn btn-ghost btn-sm" id="demoMailBtn" href="#" data-i18n="demo.ok.mail">Enviar por e-mail</a>
-      </div>
-      <button class="btn btn-primary" id="demoOkFechar" data-i18n="demo.close">Fechar</button>
-    </div>
-  </div>
-</div>
-
-<script>
-EduSense.ready(() => {
-  const E = EduSense, $ = id => document.getElementById(id);
-  const t = (k, d) => (window.I18n ? I18n.t(k, d) : d);
-  const modal = $('modalDemo');
-  let ultimoFoco = null;
-
-  function abrir() {
-    ultimoFoco = document.activeElement;
-    $('demoForm').classList.remove('hidden'); $('demoOk').classList.add('hidden'); $('demoErro').style.display = 'none';
-    modal.classList.remove('hidden');
-    setTimeout(() => $('dNome').focus(), 30);
-  }
-  function fechar() { modal.classList.add('hidden'); if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus(); }
-
-  document.querySelectorAll('[data-open-demo]').forEach(b => b.addEventListener('click', abrir));
-  ['demoFechar', 'demoCancelar', 'demoOkFechar'].forEach(id => $(id).addEventListener('click', fechar));
-  modal.addEventListener('click', e => { if (e.target === modal) fechar(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) fechar(); });
-
-  const contatoValido = v => E.validEmail(v) || v.replace(/\D/g, '').length >= 10;
-
-  $('formDemo').addEventListener('submit', async ev => {
-    ev.preventDefault();
-    const d = { nome: $('dNome').value.trim(), escola: $('dEscola').value.trim(), cargo: $('dCargo').value.trim(), contato: $('dContato').value.trim(), idioma: window.I18n ? I18n.get() : 'pt' };
-    const erro = $('demoErro');
-    if (!d.nome || !d.escola || !d.cargo || !d.contato) { erro.textContent = t('demo.err'); erro.style.display = 'block'; return; }
-    if (!contatoValido(d.contato)) { erro.textContent = t('demo.err.contact'); erro.style.display = 'block'; return; }
-    erro.style.display = 'none';
-    $('demoEnviar').disabled = true;
-    const res = await E.enviarSolicitacao(d);
-    $('demoEnviar').disabled = false;
-    $('demoMailBox').classList.toggle('hidden', !!res.enviado);
-    $('demoMailBtn').href = res.mailto || '#';
-    $('demoOkTxt').textContent = t('demo.ok.d').replace('{nome}', d.nome.split(' ')[0]).replace('{escola}', d.escola);
-    $('demoForm').classList.add('hidden'); $('demoOk').classList.remove('hidden');
-    $('formDemo').reset();
-  });
-
-  // se o idioma mudar com o modal de sucesso aberto, fecha para não deixar texto desatualizado
-  document.addEventListener('idioma', () => { if (!$('demoOk').classList.contains('hidden')) fechar(); });
-});
-</script>
-<script>
-/* abas "Entenda em detalhes" (teclado: setas, Home, End) */
-EduSense.ready(() => {
-  const tabs = Array.from(document.querySelectorAll('.tabs .tab'));
-  function ativar(i, foco) {
-    tabs.forEach((t, k) => {
-      const on = k === i;
-      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
-      const p = document.getElementById(t.getAttribute('aria-controls')); if (p) p.hidden = !on;
-    });
-    if (foco) tabs[i].focus();
-  }
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => ativar(i, false));
-    t.addEventListener('keydown', e => {
-      if (e.key === 'ArrowRight') { e.preventDefault(); ativar((i + 1) % tabs.length, true); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); ativar((i - 1 + tabs.length) % tabs.length, true); }
-      else if (e.key === 'Home') { e.preventDefault(); ativar(0, true); }
-      else if (e.key === 'End') { e.preventDefault(); ativar(tabs.length - 1, true); }
-    });
-  });
-});
-</script>
-</body>
-</html>
+      <p id="demo
