@@ -134,6 +134,7 @@ EduSense.ready(() => {
     const nome = $('novoNome').value.trim(), email = $('novoEmail').value.trim();
     if (!nome) return E.toast('Digite o nome do aluno.', 'erro');
     if (email && !E.validEmail(email)) return E.toast('E-mail inválido.', 'erro');
+    if (E.resumo().total >= E.limiteAlunos()) return E.toast('Limite de ' + E.limiteAlunos() + ' alunos do plano atingido. Fale com a equipe EduSense para ampliar.', 'erro');
     const arr = E.getTurma(atual);
     if (nomeDuplicado(arr, nome, email)) return E.toast('Já existe um aluno com esse nome ou e-mail nesta turma.', 'erro');
     arr.push({ nome, email, status: $('novoStatus').value });
@@ -144,13 +145,15 @@ EduSense.ready(() => {
     const linhas = $('lote').value.split('\n').map(l => l.trim()).filter(Boolean);
     if (!linhas.length) return E.toast('Cole ao menos um nome.', 'erro');
     const arr = E.getTurma(atual); let add = 0, ign = 0;
+    let vagas = E.limiteAlunos() - E.resumo().total;   // respeita o limite do plano contratado
     linhas.forEach(l => {
+      if (vagas <= 0) { ign++; return; }
       const [n, m] = l.split(/[,;\t]/).map(x => x.trim());
       if (!n || (m && !E.validEmail(m)) || nomeDuplicado(arr, n, m)) { ign++; return; }
-      arr.push({ nome: n, email: m || '', status: 'bem' }); add++;
+      arr.push({ nome: n, email: m || '', status: 'bem' }); add++; vagas--;
     });
     E.setTurma(atual, arr);
-    E.toast(add + ' adicionado(s)' + (ign ? ', ' + ign + ' ignorado(s) (duplicado ou inválido)' : '') + '.', add ? 'ok' : 'erro');
+    E.toast(add + ' adicionado(s)' + (ign ? ', ' + ign + ' ignorado(s) (duplicado, inválido ou acima do limite do plano)' : '') + '.', add ? 'ok' : 'erro');
     seletor(); painel();
   }
 

@@ -34,7 +34,7 @@
   <div class="grid-2">
     <div class="card">
       <h2>📍 Locais: esta semana × semana anterior</h2>
-      <p class="card-sub">Relatos e check-ins com bullying por local.</p>
+      <p class="card-sub">Relatos (anônimos e identificados) por local: últimos 7 dias × os 7 dias anteriores.</p>
       <div class="table-wrap" id="locais"></div>
     </div>
     <div class="card">
@@ -51,8 +51,8 @@
       <div id="isolamento"></div>
     </div>
     <div class="card">
-      <h2>🗣️ Pediram conversa (últimos 14 dias)</h2>
-      <p class="card-sub">Check-ins em que o aluno quer falar com alguém da escola.</p>
+      <h2>🗣️ Pediram conversa</h2>
+      <p class="card-sub">Check-ins dos últimos 14 dias e relatos identificados ainda não resolvidos em que o aluno quer falar com a coordenação.</p>
       <div id="conversas"></div>
     </div>
   </div>
@@ -104,10 +104,13 @@ EduSense.ready(() => {
   }).join('') : '<div class="empty">Nenhum sinal de isolamento detectado.</div>';
 
   // pedidos de conversa
-  const conv = checkins.filter(c => c.conversar === 'Sim' && E.diasAtras(c.dataHora) !== null && E.diasAtras(c.dataHora) <= 14).reverse();
+  const conv = checkins.filter(c => c.conversar === 'Sim' && E.diasAtras(c.dataHora) !== null && E.diasAtras(c.dataHora) <= 14)
+    .map(c => ({ nome: c.nome, email: c.email, quando: c.dataHora, origem: 'Check-in · humor ' + c.humor }))
+    .concat(relatos.filter(r => r.conversar && !r.anonimo && r.status !== 'Resolvido').map(r => ({ nome: r.nome, email: r.email, quando: r.dataHora, origem: 'Relato · ' + r.tipo })))
+    .sort((a, b) => E.ts(b.quando) - E.ts(a.quando));
   $('conversas').innerHTML = conv.length ? conv.map(c => {
     const link = E.fichaLink(c.nome, c.email);
-    return `<div class="aluno-row"><div><div class="aluno-nome">${E.esc(c.nome)}</div><div class="aluno-mail">${E.esc(c.dataHora)} · humor ${c.humor}</div></div><div class="right">${c.email ? `<a class="btn btn-ghost btn-sm" href="${E.esc(E.mailto(c.email, 'EduSense — vamos conversar?', 'Olá, ' + c.nome + '.\n\n'))}">✉️ E-mail</a>` : ''}${link ? `<a class="btn btn-ghost btn-sm" href="${E.esc(link)}">Ficha</a>` : ''}</div></div>`;
+    return `<div class="aluno-row"><div><div class="aluno-nome">${E.esc(c.nome)}</div><div class="aluno-mail">${E.esc(c.quando)} · ${E.esc(c.origem)}</div></div><div class="right">${c.email ? `<a class="btn btn-ghost btn-sm" href="${E.esc(E.mailto(c.email, 'EduSense — vamos conversar?', 'Olá, ' + c.nome + '.\n\n'))}">✉️ E-mail</a>` : ''}${link ? `<a class="btn btn-ghost btn-sm" href="${E.esc(link)}">Ficha</a>` : ''}</div></div>`;
   }).join('') : '<div class="empty">Nenhum pedido recente.</div>';
 });
 </script>

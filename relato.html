@@ -22,7 +22,7 @@
 </head>
 <body data-role="aluno" data-nav="relato" data-title="Relato">
 
-<main id="page">
+<main id="page" class="page">
 
   <div class="page-head">
     <div>
@@ -50,7 +50,11 @@
       <div class="seg" id="tipos"></div>
     </div>
 
-    <div class="field">
+    <div class="field hidden" id="avisoAnon">
+      <div class="alert info" style="margin:0;"><div class="a-body"><div class="a-title">🔒 Relato anônimo</div><div class="a-desc">Você informa apenas <b>onde</b> aconteceu e <b>o tipo</b> de problema. Sem detalhes e sem nome: isso ajuda a coordenação a ver, no mapa de calor, os locais que precisam de mais atenção, sem identificar ninguém.</div></div></div>
+    </div>
+
+    <div class="field" id="campoTexto">
       <label class="label" for="texto">Conte o que aconteceu</label>
       <textarea class="input" id="texto" maxlength="1000" placeholder="Descreva a situação: o que aconteceu, quando e quem estava por perto. Quanto mais detalhes, melhor a escola consegue ajudar."></textarea>
       <div class="counter"><span id="cMin">Mínimo de 15 caracteres</span><span id="cTotal">0 / 1000</span></div>
@@ -80,8 +84,8 @@
       </div>
     </div>
 
-    <div class="help-box" style="margin-bottom:18px;">
-      Este relato será analisado pela coordenação e pode gerar uma investigação. Relatos falsos ou de brincadeira atrapalham quem realmente precisa de ajuda.
+    <div class="confirmacao" style="margin-bottom:18px;">
+      <p class="tip" style="font-size:13px;">Este relato será analisado pela coordenação e pode gerar uma investigação. Relatos falsos ou de brincadeira atrapalham quem realmente precisa de ajuda.</p>
       <label class="check" style="margin-top:12px;"><input type="checkbox" id="chkVerdade"><span>Confirmo que este relato é verdadeiro.</span></label>
     </div>
 
@@ -96,7 +100,7 @@
 
   <div class="help-box" style="margin-top:20px;">
     <strong>Em perigo agora?</strong>
-    Procure um adulto da escola imediatamente. Emergência 190 · CVV 188 (apoio emocional) · Disque 100 (violência contra crianças e adolescentes).
+    Procure um adulto da escola imediatamente ou ligue 190. Para falar com a coordenação, use um relato identificado e marque que quer conversar.
   </div>
 
 </main>
@@ -110,7 +114,7 @@ EduSense.ready(() => {
   E.getLocais().forEach(l => { const o = document.createElement('option'); o.value = l; o.textContent = l; $('local').appendChild(o); });
   E.turmaKeys().forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = E.nomeTurma(k); $('sala').appendChild(o); });
   $('local').addEventListener('change', () => {
-    const m = $('local').value === E.CFG.localSala;
+    const m = $('local').value === E.CFG.localSala && !$('chkAnonimo').checked;
     $('campoSala').classList.toggle('hidden', !m);
     if (!m) $('sala').value = '';
   });
@@ -134,7 +138,10 @@ EduSense.ready(() => {
     const an = $('chkAnonimo').checked;
     $('linhaAnonimo').classList.toggle('ativo', an);
     $('blocoIdentificado').classList.toggle('hidden', an);
-    if (an) $('chkConversar').checked = false;
+    $('campoTexto').classList.toggle('hidden', an);        // anônimo: sem descrição (só local + tipo para o mapa de calor)
+    $('avisoAnon').classList.toggle('hidden', !an);
+    if (an) { $('chkConversar').checked = false; $('campoSala').classList.add('hidden'); $('sala').value = ''; }
+    else $('campoSala').classList.toggle('hidden', $('local').value !== E.CFG.localSala);
     $('linhaConversar').classList.toggle('ativo', $('chkConversar').checked);
   }
   $('chkAnonimo').addEventListener('change', sincronizar);
@@ -149,9 +156,9 @@ EduSense.ready(() => {
     const email = $('email').value.trim();
 
     if (!local) return erro('Selecione onde aconteceu.');
-    if (local === E.CFG.localSala && !sala) return erro('Selecione em qual sala aconteceu.');
+    if (!anonimo && local === E.CFG.localSala && !sala) return erro('Selecione em qual sala aconteceu.');
     if (!tipo) return erro('Escolha o tipo de ocorrência.');
-    if (descricao.length < 15) return erro('Conte um pouco mais sobre o que aconteceu (mínimo de 15 caracteres) para a coordenação conseguir ajudar.');
+    if (!anonimo && descricao.length < 15) return erro('Conte um pouco mais sobre o que aconteceu (mínimo de 15 caracteres) para a coordenação conseguir ajudar.');
     if (!anonimo && email && !E.validEmail(email)) return erro('O e-mail para retorno parece inválido.');
     if (!anonimo && $('chkConversar').checked && !email && !u.email) return erro('Para pedir conversa, informe um e-mail de retorno.');
     if (!$('chkVerdade').checked) return erro('Confirme que o relato é verdadeiro para enviar.');
@@ -162,14 +169,26 @@ EduSense.ready(() => {
       email: anonimo ? '' : email,
       anonimo: anonimo,
       conversar: anonimo ? false : $('chkConversar').checked,
-      tipo: tipo, local: local, sala: sala,
-      descricao: descricao, texto: descricao,
+      tipo: tipo, local: local, sala: anonimo ? '' : sala,
+      descricao: anonimo ? '' : descricao, texto: anonimo ? '' : descricao, semDetalhes: anonimo,
       dataHora: E.agora(),
       status: 'Novo'
     };
 
     const lista = E.getRelatos(); lista.push(relato);
     if (!E.saveRelatos(lista)) return erro('Não foi possível salvar neste navegador. Tente novamente.');
+
+    // relato identificado: o nível do aluno sobe conforme a regra E.statusAposRelato (nunca rebaixa o que a coordenação definiu)
+    if (!anonimo) {
+      const turma = u.turma || E.Store.str('turmaAluno');
+      if (turma) {
+        const alunos = E.getTurma(turma);
+        const i = alunos.findIndex(a => (u.email && a.email && E.lower(a.email) === E.lower(u.email)) || E.lower(a.nome) === E.lower(u.nome));
+        const ordem = { bem: 0, obs: 1, risco: 2 };
+        const novo = E.statusAposRelato(u, relato);
+        if (i !== -1 && ordem[novo] > ordem[alunos[i].status]) { alunos[i].status = novo; E.setTurma(turma, alunos); }
+      }
+    }
 
     $('cardForm').classList.add('hidden');
     $('sucesso').classList.remove('hidden');

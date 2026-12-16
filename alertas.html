@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alertas — EduSense</title>
 <meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
@@ -14,7 +15,6 @@
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
-<title>Alertas — EduSense</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -27,78 +27,87 @@
   <div class="page-head">
     <div>
       <h1>Alertas</h1>
-      <p class="sub">Sinais gerados automaticamente a partir de check-ins, relatos, turmas e avaliações.</p>
+      <p class="sub">Como os alunos estão, segundo os check-ins. Quem pede mais atenção aparece primeiro.</p>
     </div>
     <div class="actions">
-      <button class="btn btn-ghost" id="btnTodosVistos">Marcar todos como vistos</button>
+      <select class="input" id="fTurma" style="width:auto;"><option value="">Todas as turmas</option></select>
+      <input class="input" id="fBusca" type="search" placeholder="Buscar aluno..." style="width:200px;">
     </div>
   </div>
 
-  <div class="stats">
-    <div class="stat"><div class="stat-label">Pendentes</div><div class="stat-value" id="sPend">0</div></div>
-    <div class="stat"><div class="stat-label">Prioridade alta</div><div class="stat-value" id="sAlta">0</div></div>
-    <div class="stat"><div class="stat-label">Já vistos</div><div class="stat-value" id="sVistos">0</div></div>
-  </div>
+  <div class="stats" id="resumo"></div>
 
-  <div class="card">
-    <div class="form-row" style="margin-bottom:6px;">
-      <select class="input" id="fNivel" style="max-width:220px;">
-        <option value="">Todas as prioridades</option>
-        <option value="alto">Alta</option>
-        <option value="medio">Média</option>
-      </select>
-      <select class="input" id="fTipo" style="max-width:240px;"><option value="">Todos os tipos</option></select>
-      <label class="check" style="margin-left:auto; align-self:center;"><input type="checkbox" id="fVistos"> Mostrar já vistos</label>
-    </div>
-    <div id="lista"></div>
-  </div>
+  <div id="quadro"></div>
 
 </main>
 
 <script>
 EduSense.ready(() => {
   const E = EduSense, $ = id => document.getElementById(id);
-  const todos = E.gerarAlertas();
+  const ORDEM = { risco: 0, obs: 1, bem: 2 };
 
-  [...new Set(todos.map(a => a.tipo))].sort().forEach(t => { const o = document.createElement('option'); o.textContent = t; o.value = t; $('fTipo').appendChild(o); });
+  E.turmaKeys().forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = E.nomeTurma(k); $('fTurma').appendChild(o); });
 
-  function vistos() { return E.alertasVistos(); }
-  function salvarVistos(v) { E.Store.set('alertasVistos', v); }
+  const checkins = E.getCheckins().slice().sort((a, b) => E.ts(a.dataHora) - E.ts(b.dataHora));
+  const porAluno = a => checkins.filter(c => (a.email && c.email && E.lower(c.email) === E.lower(a.email)) || E.lower(c.nome) === E.lower(a.nome));
 
-  function render() {
-    const v = vistos();
-    const pend = todos.filter(a => !v.includes(a.id));
-    $('sPend').textContent = pend.length;
-    $('sAlta').textContent = pend.filter(a => a.nivel === 'alto').length;
-    $('sVistos').textContent = todos.length - pend.length;
-
-    const n = $('fNivel').value, t = $('fTipo').value, mv = $('fVistos').checked;
-    const lista = todos.filter(a => (!n || a.nivel === n) && (!t || a.tipo === t) && (mv || !v.includes(a.id)));
-
-    $('lista').innerHTML = lista.length ? lista.map(a => `
-      <div class="alert ${a.nivel} ${v.includes(a.id) ? 'visto' : ''}">
-        <div class="a-body">
-          <div class="item-tags" style="margin-bottom:4px;"><span class="badge ${a.nivel === 'alto' ? 'b-danger' : 'b-warn'}">${a.nivel === 'alto' ? 'Alta' : 'Média'}</span><span class="badge b-muted">${E.esc(a.tipo)}</span></div>
-          <div class="a-title">${E.esc(a.titulo)}</div>
-          <div class="a-desc">${E.esc(a.desc)}</div>
-          ${a.quando ? `<div class="a-when">${E.esc(a.quando)}</div>` : ''}
-        </div>
-        <div class="right" style="flex-direction:column; align-items:stretch;">
-          ${a.link ? `<a class="btn btn-ghost btn-sm" href="${E.esc(a.link)}">Abrir</a>` : ''}
-          <button class="btn btn-ghost btn-sm" data-id="${E.esc(a.id)}">${v.includes(a.id) ? 'Reabrir' : 'Marcar visto'}</button>
-        </div>
-      </div>`).join('') : '<div class="empty"><strong>Nenhum alerta por aqui</strong>Os alertas aparecem conforme alunos fazem check-ins e relatos.</div>';
+  function linha(a) {
+    const l = porAluno(a), ult = l[l.length - 1] || null;
+    let seq = 0; for (let i = l.length - 1; i >= 0 && E.HUM_RUINS.includes(l[i].humor); i--) seq++;
+    return { a, ult, qtd: l.length, seq, pediu: !!(ult && ult.conversar === 'Sim'), inseguro: !!(ult && ult.seguro === 'Não') };
   }
 
-  $('lista').addEventListener('click', e => {
-    const b = e.target.closest('button[data-id]'); if (!b) return;
-    let v = vistos();
-    v = v.includes(b.dataset.id) ? v.filter(x => x !== b.dataset.id) : v.concat(b.dataset.id);
-    salvarVistos(v); render();
-  });
-  $('btnTodosVistos').addEventListener('click', () => { salvarVistos(todos.map(a => a.id)); render(); E.toast('Todos os alertas marcados como vistos.'); });
-  ['fNivel', 'fTipo', 'fVistos'].forEach(id => $(id).addEventListener('change', render));
+  const GRUPOS = [
+    { st: 'risco', emoji: '🔴', titulo: 'Risco', desc: 'Pedem ação da coordenação o quanto antes.', aberto: true },
+    { st: 'obs', emoji: '🟡', titulo: 'Observação', desc: 'Sinais leves: vale acompanhar de perto.', aberto: true },
+    { st: 'bem', emoji: '🟢', titulo: 'Bem', desc: 'Sem sinais de que algo esteja errado.', aberto: false }
+  ];
 
+  function cartao(x) {
+    const a = x.a, link = 'aluno.html?nome=' + encodeURIComponent(a.nome) + '&turma=' + a.turma;
+    const tags = [];
+    if (x.pediu) tags.push('<span class="badge b-warn">🗣️ Quer conversar</span>');
+    if (x.inseguro) tags.push('<span class="badge b-danger">Não se sentiu seguro</span>');
+    if (x.seq >= 3) tags.push(`<span class="badge b-danger">${x.seq} check-ins negativos seguidos</span>`);
+    return `<div class="aluno-row">
+      <div>
+        <div class="aluno-nome">${x.ult ? x.ult.humor + ' ' : ''}${E.esc(a.nome)} <span class="faint">· ${E.esc(E.nomeTurma(a.turma))}</span></div>
+        <div class="aluno-mail">${x.ult ? 'Último check-in: ' + E.esc(x.ult.dataHora) : 'Ainda sem check-in'}${x.qtd ? ' · ' + x.qtd + ' no total' : ''}</div>
+        ${tags.length ? `<div class="item-tags" style="margin-top:6px;">${tags.join('')}</div>` : ''}
+      </div>
+      <div class="right">
+        ${a.email ? `<a class="btn btn-ghost btn-sm" href="${E.esc(E.mailto(a.email, 'EduSense — vamos conversar?', 'Olá, ' + a.nome + '.\n\n'))}">✉️</a>` : ''}
+        <a class="btn btn-ghost btn-sm" href="${E.esc(link)}">📄 Ficha</a>
+      </div>
+    </div>`;
+  }
+
+  function render() {
+    const turma = $('fTurma').value, q = E.lower($('fBusca').value);
+    let alunos = E.todosAlunos().filter(a => (!turma || a.turma === turma) && (!q || E.lower(a.nome).includes(q)));
+    const linhas = alunos.map(linha);
+    const por = { risco: [], obs: [], bem: [] };
+    linhas.forEach(x => { (por[x.a.status] || por.bem).push(x); });
+    Object.keys(por).forEach(k => por[k].sort((x, y) => (y.pediu - x.pediu) || (y.seq - x.seq) || (E.ts(y.ult && y.ult.dataHora) - E.ts(x.ult && x.ult.dataHora))));
+
+    $('resumo').innerHTML = GRUPOS.map(g => `<div class="stat"><div class="stat-label">${g.emoji} ${g.titulo}</div><div class="stat-value">${por[g.st].length}</div></div>`).join('');
+
+    if (!linhas.length) {
+      $('quadro').innerHTML = '<div class="card empty"><strong>Nenhum aluno encontrado</strong>Os alunos aparecem aqui quando entram na escola com o código e fazem o primeiro check-in.</div>';
+      return;
+    }
+
+    $('quadro').innerHTML = GRUPOS.map(g => {
+      const l = por[g.st];
+      return `<details class="card grupo" ${g.aberto || l.length === 0 ? 'open' : ''} style="margin-bottom:16px;">
+        <summary><span><strong>${g.emoji} ${g.titulo}</strong> <span class="badge ${g.st === 'risco' ? 'b-danger' : g.st === 'obs' ? 'b-warn' : 'b-ok'}">${l.length}</span></span><span class="faint">${g.desc}</span></summary>
+        <div style="margin-top:14px;">${l.length ? l.map(cartao).join('') : '<div class="empty">Ninguém neste grupo.</div>'}</div>
+      </details>`;
+    }).join('');
+  }
+
+  ['fTurma'].forEach(id => $(id).addEventListener('change', render));
+  $('fBusca').addEventListener('input', render);
   render();
 });
 </script>

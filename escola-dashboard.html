@@ -43,6 +43,10 @@
       </div>
       <div style="min-width:200px; flex:1; max-width:320px;"><div class="bar-track"><div class="bar-fill" id="planoBarra" style="width:0"></div></div></div>
     </div>
+    <div class="code-box hidden" id="boxCodigoAluno" style="margin:16px 0 0;">
+      <div><small>Código de convite dos alunos: passe aos estudantes para criarem a conta</small><b id="codigoAlunoDash"></b></div>
+      <button type="button" class="btn btn-primary btn-sm" id="btnCopiarCodigo">📋 Copiar código</button>
+    </div>
   </div>
 
   <div class="stats">
@@ -90,7 +94,9 @@ EduSense.ready(() => {
   const relatos = E.getRelatos(), checkins = E.getCheckins();
   const cfg = E.Store.get('escolaConfig', {});
 
-  if (cfg.nome) $('subtitulo').textContent = cfg.nome + ' — visão geral do bem-estar.';
+  const escola = E.Escolas.atual() || {};
+  const nomeEscola = escola.nome || cfg.nome;
+  if (nomeEscola) $('subtitulo').textContent = nomeEscola + ' — visão geral do bem-estar.';
 
   $('cTotal').textContent = r.total; $('subDistribuicao').textContent = 'Calculado a partir das ' + E.turmaKeys().length + ' turmas da escola.';
   $('cRisco').textContent = r.risco;
@@ -101,11 +107,22 @@ EduSense.ready(() => {
   $('cIndice').textContent = r.total ? Math.round(r.bem / r.total * 100) + '%' : '—';
 
   // plano
-  let chave = cfg.plano && E.CFG.planos[cfg.plano] ? cfg.plano : (r.total > 600 ? 'grande' : r.total > 250 ? 'medio' : 'pequeno');
+  const chave = escola.plano && E.CFG.planos[escola.plano] ? escola.plano : 'pequeno';   // plano contratado (definido na ativação da escola)
   const plano = E.CFG.planos[chave];
   $('planoTitulo').textContent = '📌 Plano atual: ' + plano.nome + ' (até ' + plano.limite + ' alunos)';
   $('planoAtivos').textContent = r.total; $('planoLimite').textContent = plano.limite;
   $('planoBarra').style.width = Math.min(100, Math.round(r.total / plano.limite * 100)) + '%';
+  if (r.total >= plano.limite) $('planoBarra').style.background = '#dc2626';
+
+  // código de convite dos alunos (oculto na escola de demonstração)
+  if (!escola.demo && escola.codigoAluno) {
+    $('codigoAlunoDash').textContent = escola.codigoAluno;
+    $('boxCodigoAluno').classList.remove('hidden');
+    $('btnCopiarCodigo').addEventListener('click', async () => {
+      const ok = await E.AI.copiar(escola.codigoAluno);
+      E.toast(ok ? 'Código copiado! Envie aos estudantes.' : 'Não foi possível copiar automaticamente.', ok ? 'ok' : 'erro');
+    });
+  }
 
   // distribuição
   if (!r.total) {
@@ -117,7 +134,8 @@ EduSense.ready(() => {
 
   // alertas prioritários
   const vistos = E.alertasVistos();
-  const alertas = E.gerarAlertas().filter(a => !vistos.includes(a.id)).slice(0, 4);
+  const DOS_CHECKINS = ['Check-in', 'Isolamento', 'Aluno em risco'];   // o painel mostra só o que vem de check-ins e do nível dos alunos
+  const alertas = E.gerarAlertas().filter(a => DOS_CHECKINS.includes(a.tipo) && !vistos.includes(a.id)).slice(0, 4);
   $('alertas').innerHTML = alertas.length ? alertas.map(a => `
     <div class="alert ${a.nivel}"><div class="a-body"><div class="a-title">${E.esc(a.titulo)}</div><div class="a-desc">${E.esc(a.desc)}</div></div>${a.link ? `<a class="btn btn-ghost btn-sm" href="${E.esc(a.link)}">Abrir</a>` : ''}</div>`).join('')
     : '<div class="empty"><strong>Tudo em ordem</strong>Nenhum alerta pendente.</div>';

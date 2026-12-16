@@ -94,7 +94,7 @@ EduSense.ready(() => {
     const q = E.lower($('fBusca').value), fs = $('fStatus').value, ft = $('fTipo').value, fl = $('fLocal').value;
     const lista = relatos.slice().reverse().filter(r =>
       (!fs || r.status === fs) && (!ft || r.tipo === ft) && (!fl || r.local === fl) &&
-      (!q || E.lower([r.nome, r.descricao, r.local, r.tipo].join(' ')).includes(q)));
+      (!q || E.lower([r.nome, r.anonimo ? '' : r.descricao, r.local, r.tipo].join(' ')).includes(q)));
 
     $('lista').innerHTML = lista.length ? lista.map(r => `
       <div class="item ${classe(r.status)}">
@@ -103,7 +103,7 @@ EduSense.ready(() => {
           <span class="item-tags"><span class="badge b-info">${E.esc(r.tipo)}</span><span class="badge ${badge(r.status)}">${E.esc(r.status)}</span></span>
         </div>
         <div class="item-meta">📍 ${E.esc(r.local || 'Local não informado')}${r.sala ? ' — ' + E.esc(E.nomeTurma(r.sala)) : ''} · ${E.esc(r.dataHora)}${r.email ? ' · ✉️ ' + E.esc(r.email) : ''}</div>
-        <div class="item-text">${r.descricao ? E.esc(r.descricao) : '<em>Sem descrição adicional.</em>'}</div>
+        <div class="item-text">${r.anonimo ? '<em>Relato anônimo: informa apenas o local e o tipo, para alimentar o mapa de calor. Não há texto nem identificação.</em>' : (r.descricao ? E.esc(r.descricao) : '<em>Sem descrição adicional.</em>')}</div>
         <div class="item-actions">
           ${r.status !== 'Em acompanhamento' ? `<button class="btn btn-ghost btn-sm" data-act="Em acompanhamento" data-id="${E.esc(r.id)}">Em acompanhamento</button>` : ''}
           ${r.status !== 'Resolvido' ? `<button class="btn btn-ghost btn-sm" data-act="Resolvido" data-id="${E.esc(r.id)}">Marcar resolvido</button>` : ''}
@@ -130,7 +130,7 @@ EduSense.ready(() => {
 
   $('btnCsv').addEventListener('click', () => {
     const linhas = [['Data/hora', 'Tipo', 'Local', 'Sala', 'Status', 'Anônimo', 'Pediu conversa', 'Descrição']];
-    relatos.forEach(r => linhas.push([r.dataHora, r.tipo, r.local, r.sala, r.status, r.anonimo ? 'Sim' : 'Não', r.conversar ? 'Sim' : 'Não', r.descricao]));
+    relatos.forEach(r => linhas.push([r.dataHora, r.tipo, r.local, r.sala, r.status, r.anonimo ? 'Sim' : 'Não', r.conversar ? 'Sim' : 'Não', r.anonimo ? '' : r.descricao]));
     E.baixar('relatos-edusense.csv', E.csv(linhas), 'text/csv;charset=utf-8');
   });
 

@@ -57,9 +57,16 @@
       </div>
     </div>
 
-    <div class="field"><label class="label" for="escPlano">Plano</label>
-      <select class="input" id="escPlano"><option value="">Automático (pelo número de alunos)</option><option value="pequeno">Pequeno porte — até 250</option><option value="medio">Médio porte — até 600</option><option value="grande">Grande porte / Redes — até 1.200</option></select></div>
     <button class="btn btn-primary" id="btnSalvarEsc">Salvar alterações</button>
+  </div>
+
+  <div class="card" id="cardCodigos">
+    <h2>🔑 Plano e códigos da escola</h2>
+    <p class="card-sub" id="planoInfo"></p>
+    <div id="blocoCodigos">
+      <div class="code-box"><div><small>Código dos alunos: passe aos estudantes para criarem a conta e entrarem na escola</small><b id="codAluno"></b></div><button class="btn btn-ghost btn-sm" data-copiar="codAluno">Copiar</button></div>
+      <div class="code-box"><div><small>Código da coordenação: para outros coordenadores criarem a conta (não compartilhe com alunos)</small><b id="codCoord"></b></div><button class="btn btn-ghost btn-sm" data-copiar="codCoord">Copiar</button></div>
+    </div>
   </div>
 
   <div class="card">
@@ -103,9 +110,20 @@ EduSense.ready(() => {
   // ---- escola ----
   const cfg = E.Store.get('escolaConfig', {});
   $('escNome').value = cfg.nome || ''; $('escCidade').value = cfg.cidade || '';
-  $('escEmail').value = cfg.emailAlertas || ''; $('chkNotif').checked = !!cfg.notificar; $('escPlano').value = cfg.plano || '';
+  $('escEmail').value = cfg.emailAlertas || ''; $('chkNotif').checked = !!cfg.notificar;
   $('linhaNotif').classList.toggle('ativo', $('chkNotif').checked);
   $('chkNotif').addEventListener('change', () => $('linhaNotif').classList.toggle('ativo', $('chkNotif').checked));
+
+  // plano contratado e códigos (definidos na ativação da escola)
+  const escola = E.Escolas.atual() || {};
+  const plano = E.CFG.planos[escola.plano] || E.CFG.planos.pequeno;
+  const total = E.resumo().total;
+  $('planoInfo').textContent = escola.demo ? 'Você está na escola de demonstração. Os códigos só existem para escolas ativadas.' : plano.nome + ' · ' + total + ' de ' + plano.limite + ' alunos · assinatura ' + (escola.ativa ? 'ativa' : 'inativa');
+  if (escola.demo) $('blocoCodigos').classList.add('hidden'); else { $('codAluno').textContent = escola.codigoAluno || '—'; $('codCoord').textContent = escola.codigoCoord || '—'; }
+  $('cardCodigos').addEventListener('click', async e => {
+    const c = e.target.closest('[data-copiar]'); if (!c) return;
+    const ok = await E.AI.copiar($(c.dataset.copiar).textContent); E.toast(ok ? 'Código copiado!' : 'Não foi possível copiar.', ok ? 'ok' : 'erro');
+  });
 
   // ensino médio
   $('chkEM').checked = E.ensinoMedioAtivo();
@@ -138,7 +156,7 @@ EduSense.ready(() => {
     if (email && !E.validEmail(email)) return E.toast('E-mail de alertas inválido.', 'erro');
     if ($('chkNotif').checked && !email) return E.toast('Informe o e-mail para ativar as notificações.', 'erro');
     const padrao = JSON.stringify(locais) === JSON.stringify(E.CFG.locais);
-    const nova = Object.assign({}, E.configEscola(), { nome: $('escNome').value.trim(), cidade: $('escCidade').value.trim(), emailAlertas: email, notificar: $('chkNotif').checked, plano: $('escPlano').value, ensinoMedio: $('chkEM').checked });
+    const nova = Object.assign({}, E.configEscola(), { nome: $('escNome').value.trim(), cidade: $('escCidade').value.trim(), emailAlertas: email, notificar: $('chkNotif').checked, ensinoMedio: $('chkEM').checked });
     if (padrao) delete nova.locaisCustom; else nova.locaisCustom = locais.slice();
     E.Store.set('escolaConfig', nova);
     E.toast('Configurações salvas.');
@@ -157,7 +175,7 @@ EduSense.ready(() => {
   $('btnSair').addEventListener('click', E.Auth.logout);
 
   // ---- backup ----
-  const CHAVES = ['usuarios', 'checkins', 'relatos', 'avaliacoes', 'ultimaAvaliacao', 'escolaConfig', 'alertasVistos', 'historicoHumor'];
+  const CHAVES = ['checkins', 'relatos', 'avaliacoes', 'ultimaAvaliacao', 'escolaConfig', 'alertasVistos', 'historicoHumor'];
   const ehChaveValida = k => CHAVES.includes(k) || /^turmaAlunos_([6-9][A-D]|[1-3]EM[A-C])$/.test(k);
 
   $('btnBackup').addEventListener('click', () => {
@@ -201,17 +219,17 @@ EduSense.ready(() => {
     add('Ana Beatriz Lima', 1, '🙂', 'Não'); add('Camila Rocha', 2, '🙂', 'Não'); add('Thiago Barros', 9, '😔', 'Sim', 'Cantina / Refeitório', 'Apelidos ofensivos');
     E.Store.set('checkins', ck);
     const rl = E.getRelatos();
-    const addR = (nome, anon, tipo, local, dias, desc, conv, email, status) => rl.push({ id: E.uid(), nome: anon ? 'Anônimo' : nome, email: anon ? '' : (email || ''), anonimo: anon, conversar: !!conv, tipo, local, sala: '', descricao: desc, texto: desc, dataHora: dataAtras(dias), status: status || 'Novo' });
+    const addR = (nome, anon, tipo, local, dias, desc, conv, email, status) => rl.push({ id: E.uid(), nome: anon ? 'Anônimo' : nome, email: anon ? '' : (email || ''), anonimo: anon, conversar: !!conv, tipo, local, sala: '', descricao: anon ? '' : desc, texto: anon ? '' : desc, semDetalhes: !!anon, dataHora: dataAtras(dias), status: status || 'Novo' });
     addR('', true, 'Bullying', 'Cantina / Refeitório', 2, 'Um grupo coloca apelidos em um colega toda vez que ele passa na fila da cantina.');
     addR('Rafael Nunes', false, 'Humilhação pública', 'Quadra / Ginásio', 3, 'Fui chamado de apelidos na frente de todo mundo durante a aula de educação física.', true, 'rafael@exemplo.com');
-    addR('', true, 'Cyberbullying', 'Online / Redes sociais', 6, 'Fizeram piada com a foto de uma colega no grupo da turma.', false, '', 'Em acompanhamento');
+    addR('', true, 'Cyberbullying', 'Corredores / Escadas', 6, 'Fizeram piada com a foto de uma colega no grupo da turma.', false, '', 'Em acompanhamento');
     addR('', true, 'Exclusão social', 'Cantina / Refeitório', 8, 'Ninguém deixa um colega sentar na mesa do lanche.', false, '', 'Resolvido');
     E.saveRelatos(rl);
     E.toast('Dados de demonstração criados.'); setTimeout(() => location.reload(), 700);
   });
 
   // ---- limpeza ----
-  const textos = { relatos: 'Apagar todos os relatos?', checkins: 'Apagar todos os check-ins?', turmas: 'Apagar todas as turmas e alunos?', tudo: 'Apagar TODOS os dados, inclusive contas? Você será desconectado.' };
+  const textos = { relatos: 'Apagar todos os relatos?', checkins: 'Apagar todos os check-ins?', turmas: 'Apagar todas as turmas e alunos?', tudo: 'Apagar TODOS os dados desta escola (turmas, check-ins, relatos e configurações)? Você será desconectado. As contas não são removidas.' };
   document.querySelectorAll('[data-limpar]').forEach(b => b.addEventListener('click', async () => {
     const o = b.dataset.limpar;
     if (!await E.confirmar(textos[o] + ' Esta ação não pode ser desfeita.', { ok: 'Apagar', perigo: true })) return;
@@ -221,7 +239,7 @@ EduSense.ready(() => {
     if (o === 'turmas') { apagarTurmas(); }
     if (o === 'tudo') {
       apagarTurmas();
-      CHAVES.concat(['ultimoHumor', 'contaEscolaDemo', 'relatosDemoStatus']).forEach(E.Store.del);
+      CHAVES.concat(['ultimoHumor']).forEach(E.Store.del);
       return E.Auth.logout();
     }
     E.toast('Dados apagados.', 'info'); setTimeout(() => location.reload(), 600);

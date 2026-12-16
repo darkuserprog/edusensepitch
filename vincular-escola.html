@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vincular à minha escola — EduSense</title>
+<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-role="setup">
+
+<div class="setup-wrap">
+  <div class="setup-card">
+
+    <span class="logo-chip" style="--logo-h:44px"><img class="logo-img" src="logoedu.png" alt="EduSense" onerror="this.parentNode.classList.add('logo-fallback');this.parentNode.textContent='EduSense'"></span>
+
+    <h1 id="titulo">Bem-vindo(a)!</h1>
+    <p class="tip" id="sub" style="margin-bottom:22px;">Para começar, digite o <strong>Código da Escola</strong> que a coordenação passou para você.</p>
+
+    <div class="form-error" id="erro" role="alert" style="text-align:left;"></div>
+
+    <!-- etapa 1: código -->
+    <form id="formCodigo" novalidate>
+      <div class="field">
+        <label class="label" for="codigo">Código da escola</label>
+        <input class="input code-input" id="codigo" type="text" autocomplete="off" autocapitalize="characters" placeholder="EDU-0000" maxlength="16">
+        <div class="hint">Não tem o código? Peça à coordenação da sua escola.</div>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnCodigo" type="submit">Continuar</button>
+    </form>
+
+    <!-- etapa 2: turma -->
+    <form id="formTurma" class="hidden" novalidate>
+      <div class="alert info" style="margin:0 0 16px; text-align:left;"><div class="a-body"><div class="a-title" id="escolaNome"></div><div class="a-desc">Escola encontrada. Agora escolha a sua turma.</div></div></div>
+      <div class="field">
+        <label class="label" for="turma">Sua turma</label>
+        <select class="input" id="turma"><option value="">Selecione sua turma</option></select>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnTurma" type="submit">Entrar na escola</button>
+      <button class="btn btn-ghost btn-block" id="btnVoltar" type="button" style="margin-top:10px;">Usar outro código</button>
+    </form>
+
+    <p class="faint" style="margin-top:22px;">Conectado como <strong id="quem"></strong> · <a href="#" id="sair">Sair</a></p>
+  </div>
+</div>
+
+<script>
+EduSense.ready(() => {
+  const E = EduSense, $ = id => document.getElementById(id);
+  const u = E.Auth.current();
+  if (!u) return;
+  $('quem').textContent = u.email || u.nome;
+  $('titulo').textContent = 'Bem-vindo(a), ' + u.nome.split(' ')[0] + '!';
+  $('sair').addEventListener('click', e => { e.preventDefault(); E.Auth.logout(); });
+
+  let codigo = '';
+  const erro = msg => { const e = $('erro'); e.textContent = msg; e.style.display = 'block'; };
+  const limpar = () => { $('erro').style.display = 'none'; };
+
+  $('codigo').addEventListener('input', () => { $('codigo').value = $('codigo').value.toUpperCase(); });
+
+  $('formCodigo').addEventListener('submit', ev => {
+    ev.preventDefault(); limpar();
+    const r = E.Auth.validarCodigoAluno($('codigo').value);
+    if (!r.ok) return erro(r.erro);
+    codigo = $('codigo').value;
+    $('escolaNome').textContent = r.escola.nome;
+    $('turma').innerHTML = '<option value="">Selecione sua turma</option>' + r.turmas.map(k => `<option value="${k}">${E.esc(E.nomeTurma(k))}</option>`).join('');
+    $('formCodigo').classList.add('hidden'); $('formTurma').classList.remove('hidden');
+    $('sub').textContent = 'Só falta escolher a sua turma.';
+  });
+
+  $('btnVoltar').addEventListener('click', () => {
+    limpar(); $('formTurma').classList.add('hidden'); $('formCodigo').classList.remove('hidden');
+    $('sub').innerHTML = 'Para começar, digite o <strong>Código da Escola</strong> que a coordenação passou para você.';
+    $('codigo').focus();
+  });
+
+  $('formTurma').addEventListener('submit', ev => {
+    ev.preventDefault(); limpar();
+    const r = E.Auth.vincularAluno(codigo, $('turma').value);
+    if (!r.ok) return erro(r.erro);
+    location.href = 'aluno-checkin.html';
+  });
+
+  $('codigo').focus();
+});
+</script>
+</body>
+</html>

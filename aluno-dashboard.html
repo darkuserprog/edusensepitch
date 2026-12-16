@@ -22,11 +22,11 @@
 </head>
 <body data-role="aluno" data-nav="aluno-dashboard" data-title="Meu painel">
 
-<main id="page">
+<main id="page" class="page">
   <div class="page-head">
     <div>
       <h1 id="saudacao">Olá 👋</h1>
-      <p class="sub">Bem-vindo ao seu painel de bem-estar.</p>
+      <p class="sub" id="subSaudacao">Bem-vindo ao seu painel de bem-estar.</p>
     </div>
   </div>
 
@@ -58,8 +58,8 @@
   </div>
 
   <div class="help-box" style="margin-top:20px;">
-    <strong>Precisa de ajuda agora?</strong>
-    Fale com um adulto de confiança ou com a coordenação. Apoio emocional gratuito 24h: <strong style="display:inline;">CVV 188</strong>. Em perigo imediato, ligue <strong style="display:inline;">190</strong>. Para denunciar violência contra crianças e adolescentes: <strong style="display:inline;">Disque 100</strong>.
+    <strong>Precisa de ajuda?</strong>
+    Fale com um adulto de confiança ou com a coordenação: marque "Sim" no check-in ou use a aba <a href="relato.html">Relato</a>. Em perigo imediato, procure um adulto agora ou ligue 190.
   </div>
 </main>
 
@@ -69,6 +69,9 @@ EduSense.ready(() => {
   const $ = id => document.getElementById(id);
 
   $('saudacao').textContent = 'Olá, ' + u.nome.split(' ')[0] + ' 👋';
+  const escola = E.Escolas.atual();
+  $('subSaudacao').textContent = [escola ? escola.nome : '', u.turma ? 'Turma ' + E.nomeTurma(u.turma) : ''].filter(Boolean).join(' · ') || 'Bem-vindo ao seu painel de bem-estar.';
+
 
   const meus = E.getCheckins().filter(c => E.ehDoUsuario(c, u));
   $('totalCheckins').textContent = meus.length;

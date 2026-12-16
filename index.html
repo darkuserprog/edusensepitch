@@ -71,6 +71,20 @@ footer a{ color:var(--text-muted); text-decoration:none; margin-left:18px; }
 }
 @media (max-width:640px){ .nav-cta .btn-ghost.hide-sm, .nav-cta [data-theme-toggle]{ display:none; } .nav-top .wrap{ gap:10px; } }
 @media (max-width:520px){ .steps{ grid-template-columns:1fr; } }
+
+
+/* ======================= Aba "Entenda em detalhes" ======================= */
+.tabs{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+.tab{ padding:11px 18px; border-radius:12px; border:1px solid var(--border); background:var(--bg-card); color:var(--text-muted); font-weight:600; transition:.2s; }
+.tab:hover{ border-color:var(--accent); color:var(--text); }
+.tab[aria-selected="true"]{ background:var(--accent); border-color:var(--accent); color:#fff; }
+.tab-panel{ background:var(--bg-card); border:1px solid var(--border); border-radius:20px; padding:30px; animation:in .25s; }
+.tab-panel h3{ font-size:22px; margin-bottom:8px; }
+.tab-panel > p{ color:var(--text-muted); max-width:720px; margin-bottom:18px; }
+.tab-panel ul{ list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.tab-panel li{ background:var(--bg-sunken); border:1px solid var(--border); border-radius:14px; padding:14px 16px; color:var(--text-muted); font-size:15px; }
+.tab-panel li::before{ content:"✓ "; color:#22c55e; font-weight:700; }
+@media (max-width:760px){ .tab-panel ul{ grid-template-columns:1fr; } .tab-panel{ padding:22px; } .tab{ flex:1; padding:10px 12px; font-size:14px; } }
 </style>
 </head>
 <body data-role="public" data-title-key="meta.title" data-desc-key="meta.desc">
@@ -84,6 +98,7 @@ footer a{ color:var(--text-muted); text-decoration:none; margin-left:18px; }
       <a href="#privacidade" data-i18n="nav.privacy">Privacidade</a>
       <a href="#planos" data-i18n="nav.plans">Planos</a>
       <a href="#faq" data-i18n="nav.faq">Perguntas</a>
+      <a href="#detalhes" data-i18n="nav.detail">Detalhes</a>
     </nav>
     <div class="nav-cta">
       <span data-lang-switch></span>
@@ -136,7 +151,7 @@ footer a{ color:var(--text-muted); text-decoration:none; margin-left:18px; }
     <p class="lead" data-i18n="who.lead">Cada pessoa vê somente o que precisa.</p>
     <div class="two">
       <div class="card"><h3 data-i18n="who.st">👩‍🎓 Alunos</h3>
-        <ul><li data-i18n="who.s1">Check-in rápido e sem julgamento</li><li data-i18n="who.s2">Relato anônimo ou identificado</li><li data-i18n="who.s3">Acompanhamento dos próprios relatos</li><li data-i18n="who.s4">Canais de apoio sempre à vista (CVV 188)</li></ul></div>
+        <ul><li data-i18n="who.s1">Check-in rápido e sem julgamento</li><li data-i18n="who.s2">Relato anônimo ou identificado</li><li data-i18n="who.s3">Acompanhamento dos próprios relatos</li><li data-i18n="who.s4">Pedido de conversa direto com a coordenação</li></ul></div>
       <div class="card"><h3 data-i18n="who.ct">🧑‍🏫 Coordenação</h3>
         <ul><li data-i18n="who.c1">Dashboard com índice de segurança</li><li data-i18n="who.c2">Mapa de calor dos locais críticos</li><li data-i18n="who.c3">Gestão de turmas e ficha do aluno</li><li data-i18n="who.c4">Relatos com status e resposta por e-mail</li></ul></div>
     </div>
@@ -179,7 +194,41 @@ footer a{ color:var(--text-muted); text-decoration:none; margin-left:18px; }
     <details><summary data-i18n="faq.q2">O relato anônimo é realmente anônimo?</summary><p data-i18n="faq.a2">Sim. Quando o aluno escolhe essa opção, nome e e-mail não são salvos com o relato. Em contrapartida, a coordenação não consegue responder a ele.</p></details>
     <details><summary data-i18n="faq.q3">Quem pode criar conta de coordenador?</summary><p data-i18n="faq.a3">Somente quem tiver o código da escola, fornecido pela direção.</p></details>
     <details><summary data-i18n="faq.q4">Onde ficam os dados e como são protegidos?</summary><p data-i18n="faq.a4">O EduSense é projetado segundo os princípios de Privacy by Design e da LGPD (Lei nº 13.709/2018): coleta mínima, acesso restrito por perfil e relatos anônimos sem identificação. Os dados trafegam por conexão segura (HTTPS) e ficam em infraestrutura em nuvem com criptografia em repouso e controle de acesso. Não vendemos nem compartilhamos dados para publicidade, e a escola pode solicitar a exclusão ou a exportação das informações a qualquer momento.</p></details>
-    <details><summary data-i18n="faq.q5">E se houver risco imediato?</summary><p data-i18n="faq.a5">Ligue 190. Para apoio emocional, o CVV atende pelo 188, 24 horas, de graça.</p></details>
+    <details><summary data-i18n="faq.q5">E se houver risco imediato?</summary><p data-i18n="faq.a5">Procure um adulto da escola agora e ligue 190. O EduSense é uma ferramenta de apoio e não substitui atendimento de emergência.</p></details>
+  </div>
+</section>
+
+<section class="sec" id="detalhes">
+  <div class="wrap">
+    <h2 data-i18n="ent.h2">Entenda o EduSense em detalhes</h2>
+    <p class="lead" data-i18n="ent.lead">Escolha um perfil e veja, em poucas linhas, como a plataforma ajuda.</p>
+
+    <div class="tabs" role="tablist" aria-label="Perfis">
+      <button type="button" class="tab" role="tab" id="tab1" aria-selected="true" aria-controls="painel1" data-i18n="ent.t1">Visão geral</button>
+      <button type="button" class="tab" role="tab" id="tab2" aria-selected="false" aria-controls="painel2" tabindex="-1" data-i18n="ent.t2">Para alunos</button>
+      <button type="button" class="tab" role="tab" id="tab3" aria-selected="false" aria-controls="painel3" tabindex="-1" data-i18n="ent.t3">Para a coordenação</button>
+      <button type="button" class="tab" role="tab" id="tab4" aria-selected="false" aria-controls="painel4" tabindex="-1" data-i18n="ent.t4">Escolas e redes</button>
+    </div>
+      <div class="tab-panel" role="tabpanel" id="painel1" aria-labelledby="tab1">
+        <h3 data-i18n="ent.p1.h"></h3>
+        <p data-i18n="ent.p1.d"></p>
+        <ul><li data-i18n="ent.p1.b1"></li><li data-i18n="ent.p1.b2"></li><li data-i18n="ent.p1.b3"></li><li data-i18n="ent.p1.b4"></li></ul>
+      </div>
+      <div class="tab-panel" role="tabpanel" id="painel2" aria-labelledby="tab2" hidden>
+        <h3 data-i18n="ent.p2.h"></h3>
+        <p data-i18n="ent.p2.d"></p>
+        <ul><li data-i18n="ent.p2.b1"></li><li data-i18n="ent.p2.b2"></li><li data-i18n="ent.p2.b3"></li><li data-i18n="ent.p2.b4"></li></ul>
+      </div>
+      <div class="tab-panel" role="tabpanel" id="painel3" aria-labelledby="tab3" hidden>
+        <h3 data-i18n="ent.p3.h"></h3>
+        <p data-i18n="ent.p3.d"></p>
+        <ul><li data-i18n="ent.p3.b1"></li><li data-i18n="ent.p3.b2"></li><li data-i18n="ent.p3.b3"></li><li data-i18n="ent.p3.b4"></li></ul>
+      </div>
+      <div class="tab-panel" role="tabpanel" id="painel4" aria-labelledby="tab4" hidden>
+        <h3 data-i18n="ent.p4.h"></h3>
+        <p data-i18n="ent.p4.d"></p>
+        <ul><li data-i18n="ent.p4.b1"></li><li data-i18n="ent.p4.b2"></li><li data-i18n="ent.p4.b3"></li><li data-i18n="ent.p4.b4"></li></ul>
+      </div>
   </div>
 </section>
 
@@ -232,6 +281,10 @@ footer a{ color:var(--text-muted); text-decoration:none; margin-left:18px; }
       <div class="big">✅</div>
       <h3 data-i18n="demo.ok.t" style="margin:8px 0;">Solicitação recebida!</h3>
       <p id="demoOkTxt"></p>
+      <div id="demoMailBox" class="hidden" style="margin:14px 0;">
+        <p class="faint" data-i18n="demo.ok.mailtxt" style="margin-bottom:8px;">Não conseguimos confirmar o envio automático. Para garantir, mande também por e-mail:</p>
+        <a class="btn btn-ghost btn-sm" id="demoMailBtn" href="#" data-i18n="demo.ok.mail">Enviar por e-mail</a>
+      </div>
       <button class="btn btn-primary" id="demoOkFechar" data-i18n="demo.close">Fechar</button>
     </div>
   </div>
@@ -267,8 +320,10 @@ EduSense.ready(() => {
     if (!contatoValido(d.contato)) { erro.textContent = t('demo.err.contact'); erro.style.display = 'block'; return; }
     erro.style.display = 'none';
     $('demoEnviar').disabled = true;
-    await E.enviarSolicitacao(d);
+    const res = await E.enviarSolicitacao(d);
     $('demoEnviar').disabled = false;
+    $('demoMailBox').classList.toggle('hidden', !!res.enviado);
+    $('demoMailBtn').href = res.mailto || '#';
     $('demoOkTxt').textContent = t('demo.ok.d').replace('{nome}', d.nome.split(' ')[0]).replace('{escola}', d.escola);
     $('demoForm').classList.add('hidden'); $('demoOk').classList.remove('hidden');
     $('formDemo').reset();
@@ -276,6 +331,29 @@ EduSense.ready(() => {
 
   // se o idioma mudar com o modal de sucesso aberto, fecha para não deixar texto desatualizado
   document.addEventListener('idioma', () => { if (!$('demoOk').classList.contains('hidden')) fechar(); });
+});
+</script>
+<script>
+/* abas "Entenda em detalhes" (teclado: setas, Home, End) */
+EduSense.ready(() => {
+  const tabs = Array.from(document.querySelectorAll('.tabs .tab'));
+  function ativar(i, foco) {
+    tabs.forEach((t, k) => {
+      const on = k === i;
+      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+      const p = document.getElementById(t.getAttribute('aria-controls')); if (p) p.hidden = !on;
+    });
+    if (foco) tabs[i].focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => ativar(i, false));
+    t.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); ativar((i + 1) % tabs.length, true); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); ativar((i - 1 + tabs.length) % tabs.length, true); }
+      else if (e.key === 'Home') { e.preventDefault(); ativar(0, true); }
+      else if (e.key === 'End') { e.preventDefault(); ativar(tabs.length - 1, true); }
+    });
+  });
 });
 </script>
 </body>

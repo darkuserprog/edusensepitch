@@ -22,7 +22,7 @@
 </head>
 <body data-role="aluno" data-nav="aluno-checkin" data-title="Check-in">
 
-<main id="page">
+<main id="page" class="page">
 
   <div class="page-head">
     <div>
@@ -48,28 +48,9 @@
     </div>
 
     <div class="field">
-      <span class="label">Você sofreu ou presenciou bullying hoje?</span>
-      <div class="seg" data-grupo="bullying"><button type="button" class="seg-btn">Sim</button><button type="button" class="seg-btn">Não</button></div>
-    </div>
-
-    <div id="detalhes" class="hidden">
-      <div class="field">
-        <label class="label" for="local">📍 Onde aconteceu?</label>
-        <select class="input" id="local"><option value="">Selecione o local</option></select>
-      </div>
-      <div class="field hidden" id="campoSala">
-        <label class="label" for="sala">🏫 Qual sala?</label>
-        <select class="input" id="sala"><option value="">Selecione a sala</option></select>
-      </div>
-      <div class="field">
-        <label class="label" for="tipo">Qual foi o tipo?</label>
-        <select class="input" id="tipo"><option value="">Selecione o tipo</option></select>
-      </div>
-    </div>
-
-    <div class="field">
-      <span class="label">Gostaria de conversar com alguém da escola?</span>
+      <span class="label">Gostaria de conversar com a coordenação?</span>
       <div class="seg" data-grupo="conversar"><button type="button" class="seg-btn">Sim</button><button type="button" class="seg-btn">Não</button></div>
+      <div class="hint">Aconteceu algo com você ou com um colega? Use a aba <a href="relato.html">Relato</a>: é lá que se conta bullying, de forma identificada ou anônima.</div>
     </div>
 
     <div class="field">
@@ -91,8 +72,8 @@
   </div>
 
   <div class="help-box" style="margin-top:20px;">
-    <strong>Precisa conversar agora?</strong>
-    CVV 188 (apoio emocional, 24h, gratuito) · Emergência 190 · Disque 100.
+    <strong>Quer conversar com alguém?</strong>
+    Marque "Sim" em "Gostaria de conversar com a coordenação?" ou use a aba <a href="relato.html">Relato</a>. Em perigo imediato, procure um adulto agora ou ligue 190.
   </div>
 
 </main>
@@ -101,7 +82,7 @@
 EduSense.ready(() => {
   const E = EduSense, u = E.Auth.current();
   const $ = id => document.getElementById(id);
-  const sel = { humor: '', seguro: '', bullying: '', conversar: '' };
+  const sel = { humor: '', seguro: '', conversar: '' };
 
   // humores
   $('moods').innerHTML = E.CFG.humores.map(h => `<button type="button" class="mood" data-e="${h.e}" aria-label="${h.l}">${h.e}<small>${h.l}</small></button>`).join('');
@@ -116,18 +97,7 @@ EduSense.ready(() => {
     const b = e.target.closest('.seg-btn'); if (!b) return;
     g.querySelectorAll('.seg-btn').forEach(x => x.classList.toggle('selected', x === b));
     sel[g.dataset.grupo] = b.textContent;
-    if (g.dataset.grupo === 'bullying') $('detalhes').classList.toggle('hidden', b.textContent !== 'Sim');
   }));
-
-  // listas
-  E.getLocais().forEach(l => { const o = document.createElement('option'); o.textContent = l; o.value = l; $('local').appendChild(o); });
-  E.CFG.tiposCheckin.forEach(t => { const o = document.createElement('option'); o.textContent = t; o.value = t; $('tipo').appendChild(o); });
-  E.turmaKeys().forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = E.nomeTurma(k); $('sala').appendChild(o); });
-  $('local').addEventListener('change', () => {
-    const mostrar = $('local').value === E.CFG.localSala;
-    $('campoSala').classList.toggle('hidden', !mostrar);
-    if (!mostrar) $('sala').value = '';
-  });
 
   // aviso de check-in já feito hoje
   const hoje = new Date().toLocaleDateString('pt-BR');
@@ -139,18 +109,13 @@ EduSense.ready(() => {
     $('erro').style.display = 'none';
     if (!sel.humor) return erro('Escolha como você está hoje.');
     if (!sel.seguro) return erro('Responda se você se sentiu seguro hoje.');
-    if (!sel.bullying) return erro('Responda se sofreu ou presenciou bullying.');
-    if (sel.bullying === 'Sim' && !$('local').value) return erro('Informe onde aconteceu.');
-    if (sel.bullying === 'Sim' && $('local').value === E.CFG.localSala && !$('sala').value) return erro('Informe em qual sala aconteceu.');
-    if (sel.bullying === 'Sim' && !$('tipo').value) return erro('Informe o tipo de bullying.');
+    if (!sel.conversar) return erro('Responda se gostaria de conversar com a coordenação.');
 
-    const bu = sel.bullying === 'Sim';
     const checkin = {
       id: E.uid(),
       nome: u.nome, email: u.email,
       dataHora: E.agora(),
-      humor: sel.humor, seguro: sel.seguro, bullying: sel.bullying,
-      local: bu ? $('local').value : '', sala: bu ? $('sala').value : '', tipo: bu ? $('tipo').value : '',
+      humor: sel.humor, seguro: sel.seguro,
       conversar: sel.conversar, observacoes: $('obs').value.trim()
     };
 
@@ -164,7 +129,7 @@ EduSense.ready(() => {
       const i = alunos.findIndex(a => (u.email && a.email && E.lower(a.email) === E.lower(u.email)) || E.lower(a.nome) === E.lower(u.nome));
       if (i !== -1) {
         let novo = 'bem';
-        if (checkin.bullying === 'Sim') novo = 'risco';
+        if (checkin.humor === '😢' && (checkin.seguro === 'Não' || checkin.conversar === 'Sim')) novo = 'risco';   // muito mal + inseguro ou pedindo ajuda
         else if (E.HUM_RUINS.includes(checkin.humor) || checkin.seguro === 'Não') novo = 'obs';
         const ordem = { bem: 0, obs: 1, risco: 2 };
         if (ordem[novo] > ordem[alunos[i].status]) { alunos[i].status = novo; E.setTurma(turma, alunos); }
@@ -179,6 +144,7 @@ EduSense.ready(() => {
     $('avisoHoje').classList.add('hidden');
     $('sucesso').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.dispatchEvent(new CustomEvent('checkin-enviado'));   // o assistente Edu reavalia o contexto (e acolhe, se preciso)
   });
 });
 </script>
