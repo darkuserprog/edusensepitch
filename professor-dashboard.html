@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<title>Painel da sala — EduSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</head>
+<body data-role="prof" data-nav="professor-dashboard" data-title="Painel da sala">
+
+<main id="page" class="page">
+
+  <div class="page-head">
+    <div>
+      <h1>Painel da sala de aula</h1>
+      <p class="sub" id="subtitulo">Acompanhamento do dia a dia em sala.</p>
+    </div>
+    <div class="actions">
+      <select class="input" id="periodo" style="width:auto;">
+        <option value="7">Últimos 7 dias</option>
+        <option value="30">Últimos 30 dias</option>
+      </select>
+      <a class="btn btn-ghost" href="professor-turmas.html">Turmas e alunos</a>
+      <a class="btn btn-primary" href="professor-avaliacao.html">📝 Avaliar aluno</a>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Turmas com alunos</div><div class="stat-value" id="sTurmas">0</div></div>
+    <div class="stat"><div class="stat-label">Alunos</div><div class="stat-value" id="sAlunos">0</div></div>
+    <div class="stat"><div class="stat-label">Avaliações no período</div><div class="stat-value" id="sAval">0</div></div>
+    <div class="stat"><div class="stat-label">Mudanças de comportamento</div><div class="stat-value" id="sMud">0</div><div class="stat-sub">sinalizadas por professores</div></div>
+  </div>
+
+  <div class="heatmap">
+    <h2>📍 Onde estão as ocorrências</h2>
+    <p class="card-sub" style="margin:4px 0 0;" id="subHeat">Contagem por local.</p>
+    <div class="grid" id="heat"></div>
+    <div class="legenda"><span class="l-red">Crítico (3 ou mais)</span><span class="l-yellow">Atenção (1 a 2)</span><span class="l-green">Sem ocorrências</span></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card"><h2>📊 Ocorrências por categoria</h2><p class="card-sub">Só contagens: sem nomes nem detalhes dos relatos.</p><div id="tipos"></div></div>
+    <div class="card"><h2>🏫 Ocorrências em sala de aula</h2><p class="card-sub">Por turma, quando o relato indicou a sala.</p><div id="salas"></div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card"><h2>😊 Clima das turmas</h2><p class="card-sub">Humor médio dos check-ins. Aparece só quando há 3 ou mais alunos na turma, para não expor ninguém.</p><div id="clima"></div></div>
+    <div class="card"><h2>📝 Avaliações recentes</h2><p class="card-sub">Observações registradas pelos professores.</p><div id="avals"></div></div>
+  </div>
+
+  <div class="help-box">
+    <strong>O que você vê aqui</strong>
+    Indicadores agregados e o acompanhamento pedagógico da sala. Relatos individuais, pedidos de conversa, e-mails e o nível de atenção de cada aluno ficam com a coordenação. Se perceber algo preocupante, avise a coordenação diretamente.
+  </div>
+
+</main>
+
+<script>
+EduSense.ready(() => {
+  const E = EduSense, $ = id => document.getElementById(id);
+  const escola = E.Escolas.atual() || {};
+  $('subtitulo').textContent = (escola.nome ? escola.nome + ' — ' : '') + 'acompanhamento do dia a dia em sala.';
+
+  const dentro = (x, n) => { const d = E.diasAtras(x); return d !== null && d <= n; };
+  const todos = E.todosAlunos();
+  $('sTurmas').textContent = E.turmaKeys().filter(k => E.getTurma(k).length).length;
+  $('sAlunos').textContent = todos.length;
+
+  function render() {
+    const dias = +$('periodo').value;
+    const avs = E.getAvaliacoes().filter(a => dentro(a.dataHora, dias));
+    $('sAval').textContent = avs.length;
+    $('sMud').textContent = avs.filter(a => a.mudanca === 'Sim').length;
+
+    // ocorrências (agregadas)
+    const o = E.Prof.ocorrencias(dias);
+    $('subHeat').textContent = o.total + ' ocorrência' + (o.total === 1 ? '' : 's') + ' nos últimos ' + dias + ' dias, somando relatos anônimos e identificados.';
+    const por = {}; o.porLocal.forEach(x => por[x.local] = x);
+    const locais = E.getLocais(true); o.porLocal.forEach(x => { if (!locais.includes(x.local)) locais.push(x.local); });
+    $('heat').innerHTML = locais.map(l => ({ l, q: por[l] ? por[l].qtd : 0, tipos: por[l] ? por[l].tipos.slice(0, 2).map(t => t[0] + ' (' + t[1] + ')').join(', ') : '' }))
+      .sort((a, b) => b.q - a.q).map(x => `<div class="box ${x.q >= 3 ? 'red' : x.q >= 1 ? 'yellow' : 'green'}">${E.esc(x.l)}<small>${x.q} ocorrência${x.q === 1 ? '' : 's'}${x.tipos ? ' · ' + E.esc(x.tipos) : ''}</small></div>`).join('');
+
+    $('tipos').innerHTML = o.porTipo.length ? o.porTipo.map(([t, q]) => `<div class="bar-row"><span class="bar-label">${E.esc(t)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(q / o.porTipo[0][1] * 100)}%"></div></div><span class="bar-val">${q}</span></div>`).join('') : '<div class="empty">Nenhuma ocorrência no período.</div>';
+    $('salas').innerHTML = o.porSala.length ? o.porSala.map(([k, q]) => `<div class="bar-row"><span class="bar-label">${E.esc(E.nomeTurma(k) || k)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(q / o.porSala[0][1] * 100)}%"></div></div><span class="bar-val">${q}</span></div>`).join('') : '<div class="empty">Nenhuma ocorrência indicada em sala de aula.</div>';
+
+    // clima (só com amostra mínima)
+    const cl = E.Prof.clima(dias, 3);
+    $('clima').innerHTML = cl.length ? cl.map(c => c.ok
+      ? `<div class="bar-row"><span class="bar-label">${E.esc(E.nomeTurma(c.turma))}</span><div class="bar-track"><div class="bar-fill" style="width:${c.media}%; background:${c.media >= 70 ? '#16a34a' : c.media >= 50 ? '#ca8a04' : '#dc2626'}"></div></div><span class="bar-val">${c.media}%</span></div>`
+      : `<div class="bar-row"><span class="bar-label">${E.esc(E.nomeTurma(c.turma))}</span><span class="faint">poucos check-ins para mostrar</span></div>`).join('') : '<div class="empty">Ainda não há check-ins no período.</div>';
+
+    // avaliações recentes
+    const rec = avs.slice().sort((a, b) => E.ts(b.dataHora) - E.ts(a.dataHora)).slice(0, 6);
+    $('avals').innerHTML = rec.length ? rec.map(a => `<div class="item"><div class="item-top"><strong>${E.esc(a.aluno)}${a.turma ? ' <span class="faint">· ' + E.esc(E.nomeTurma(a.turma)) + '</span>' : ''}</strong>${a.mudanca === 'Sim' ? '<span class="badge b-warn">Mudança de comportamento</span>' : ''}</div>
+      <div class="item-meta">Participação ${E.esc(a.participacao)} · Interação ${E.esc(a.interacao)}${a.autor ? ' · por ' + E.esc(a.autor) : ''}</div>
+      ${a.obs ? `<div class="item-text">${E.esc(a.obs)}</div>` : ''}<div class="faint">${E.esc(a.dataHora || '')}</div></div>`).join('') : '<div class="empty">Nenhuma avaliação no período. <a href="professor-avaliacao.html">Registrar agora</a>.</div>';
+  }
+  $('periodo').addEventListener('change', render);
+  render();
+});
+</script>
+</body>
+</html>

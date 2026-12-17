@@ -20,7 +20,7 @@
 *,*::before,*::after{ box-sizing:border-box; margin:0; padding:0; }
 html{ -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
 body{ font-family:'Inter',system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); font-size:15px; line-height:1.55; min-height:100vh; transition:background .2s,color .2s; }
-body[data-role="coord"]:not(.ready), body[data-role="aluno"]:not(.ready), body[data-role="setup"]:not(.ready){ visibility:hidden; }
+body[data-role="coord"]:not(.ready), body[data-role="prof"]:not(.ready), body[data-role="equipe"]:not(.ready), body[data-role="aluno"]:not(.ready), body[data-role="setup"]:not(.ready){ visibility:hidden; }
 a{ color:var(--accent-text); }
 button,input,select,textarea{ font-family:inherit; font-size:inherit; color:inherit; }
 button{ cursor:pointer; }

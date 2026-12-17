@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -176,24 +176,9 @@ EduSense.ready(() => {
       status: 'Novo'
     };
 
+    // SUPABASE-HOOK: se a sua versão em produção grava em `relatos_anonimos`, mantenha aqui o mesmo insert (só os valores de `tipo` são novos; veja CFG.tiposRelato).
     const lista = E.getRelatos(); lista.push(relato);
     if (!E.saveRelatos(lista)) return erro('Não foi possível salvar neste navegador. Tente novamente.');
-
-    const turmaRelato = (anonimo ? '' : sala) || u.turma || E.Store.str('turmaAluno') || '';
-
-    if (window.sb) {
-      const textoRelato = anonimo
-        ? `Anônimo | Local: ${local} | Tipo: ${tipo}`
-        : [descricao, `Local: ${local}`, sala ? `Sala: ${sala}` : '', relato.conversar ? 'Pediu conversa: Sim' : ''].filter(Boolean).join(' | ');
-
-      window.sb.from('relatos_anonimos').insert([{
-        turma: turmaRelato,
-        categoria: tipo,
-        relato: textoRelato
-      }]).then(({ error }) => {
-        if (error) console.warn('Erro ao enviar relato para o Supabase:', error);
-      });
-    }
 
     // relato identificado: o nível do aluno sobe conforme a regra E.statusAposRelato (nunca rebaixa o que a coordenação definiu)
     if (!anonimo) {

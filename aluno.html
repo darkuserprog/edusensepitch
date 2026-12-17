@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -50,7 +50,7 @@ EduSense.ready(() => {
   const checkins = E.getCheckins().filter(doAluno);
   const relatos = E.getRelatos().filter(r => !r.anonimo && doAluno(r));
   const avals = E.getAvaliacoes().filter(a => E.lower(a.aluno) === E.lower(aluno.nome));
-  const negativos = checkins.filter(c => c.bullying === 'Sim' || E.HUM_RUINS.includes(c.humor)).length;
+  const negativos = checkins.filter(c => E.ocorrenciaCheckin(c) || E.HUM_RUINS.includes(c.humor)).length;
   const ultimo = checkins[checkins.length - 1];
   const media = checkins.length ? Math.round(checkins.slice(-7).reduce((t, c) => t + E.pontosHumor(c.humor), 0) / Math.min(7, checkins.length)) : null;
 
@@ -102,7 +102,7 @@ EduSense.ready(() => {
           <h2>📝 Avaliações do professor</h2>
           <div style="margin-top:12px;">${avals.length ? avals.slice().reverse().map(a => `
             <div class="item"><div class="item-top"><strong>Participação ${E.esc(a.participacao)} · Interação ${E.esc(a.interacao)}</strong>${a.mudanca === 'Sim' ? '<span class="badge b-warn">Mudança de comportamento</span>' : ''}</div>
-            ${a.obs ? `<div class="item-text">${E.esc(a.obs)}</div>` : ''}<div class="faint">${E.esc(a.dataHora || '')}</div></div>`).join('') : '<div class="empty">Nenhuma avaliação registrada.</div>'}</div>
+            ${a.obs ? `<div class="item-text">${E.esc(a.obs)}</div>` : ''}<div class="faint">${E.esc(a.dataHora || '')}${a.autor ? ' · por ' + E.esc(a.autor) : ''}</div></div>`).join('') : '<div class="empty">Nenhuma avaliação registrada.</div>'}</div>
         </div>
         <div class="card">
           <h2>💬 Relatos do aluno</h2>

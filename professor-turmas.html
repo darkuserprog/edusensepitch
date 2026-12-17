@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<title>Turmas e alunos — EduSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</head>
+<body data-role="prof" data-nav="professor-turmas" data-title="Turmas e alunos">
+
+<main id="page" class="page">
+
+  <div class="page-head">
+    <div>
+      <h1>📚 Turmas e alunos</h1>
+      <p class="sub">Veja a sua sala e registre observações de participação, interação e mudanças de comportamento.</p>
+    </div>
+    <div class="actions"><a class="btn btn-primary" href="professor-avaliacao.html">📝 Avaliar aluno</a></div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <h3 style="margin-bottom:14px;">Escolha a turma</h3>
+    <div id="seletor"></div>
+  </div>
+
+  <div id="painel"></div>
+
+</main>
+
+<script>
+EduSense.ready(() => {
+  const E = EduSense, $ = id => document.getElementById(id);
+  let atual = new URLSearchParams(location.search).get('turma');
+  const comAlunos = E.turmaKeys().filter(k => E.getTurma(k).length);
+  if (!E.turmaKeys().includes(atual)) atual = comAlunos[0] || E.turmaKeys()[0];
+  let busca = '';
+
+  // a lista de turmas NÃO mostra pontos de risco/observação: o nível de atenção é da coordenação
+  function seletor() {
+    $('seletor').innerHTML = E.gruposTurmas().map(g => `
+      <div class="form-row" style="align-items:center; margin-bottom:10px;">
+        <span class="muted" style="width:72px; font-weight:600; font-size:14px;">${E.esc(g.rotulo)}</span>
+        ${g.keys.map(k => `<button class="chip ${k === atual ? 'ativo' : ''}" data-k="${k}" title="${E.getTurma(k).length} aluno(s)">${E.nomeTurma(k)}</button>`).join('')}
+      </div>`).join('');
+  }
+
+  function painel() {
+    const n = E.getTurma(atual).length;
+    $('painel').innerHTML = `
+      <div class="card">
+        <div class="card-head"><h2>Turma ${E.esc(E.nomeTurma(atual))} <span class="faint">· ${n} aluno${n === 1 ? '' : 's'}</span></h2><input class="input" id="busca" type="search" placeholder="Buscar aluno..." value="${E.esc(busca)}" style="max-width:240px;"></div>
+        <div id="lista" style="margin-top:14px;"></div>
+      </div>`;
+    $('busca').addEventListener('input', e => { busca = e.target.value; lista(); });
+    lista();
+  }
+
+  function lista() {
+    const alunos = E.getTurma(atual), q = E.lower(busca), avals = E.getAvaliacoes();
+    const vis = alunos.filter(a => !q || E.lower(a.nome).includes(q));
+    $('lista').innerHTML = vis.length ? vis.map(a => {
+      const av = avals.filter(x => E.lower(x.aluno) === E.lower(a.nome)).sort((x, y) => E.ts(y.dataHora) - E.ts(x.dataHora));
+      const ult = av[0], mud = av.some(x => x.mudanca === 'Sim');
+      return `<div class="aluno-row">
+        <div style="flex:1; min-width:0;">
+          <div class="aluno-nome">${E.esc(a.nome)}</div>
+          <div class="aluno-mail">${ult ? 'Última avaliação: participação ' + E.esc(ult.participacao) + ' · interação ' + E.esc(ult.interacao) + ' · ' + E.esc(ult.dataHora || '') : 'Ainda sem avaliação'}</div>
+          ${mud ? '<div class="item-tags" style="margin-top:6px;"><span class="badge b-warn">Mudança de comportamento sinalizada</span></div>' : ''}
+          ${av.length ? `<details style="margin-top:8px;"><summary class="faint" style="cursor:pointer;">Histórico de avaliações (${av.length})</summary>
+            ${av.map(x => `<div class="item"><div class="item-top"><strong>Participação ${E.esc(x.participacao)} · Interação ${E.esc(x.interacao)}</strong>${x.mudanca === 'Sim' ? '<span class="badge b-warn">Mudança</span>' : ''}</div>${x.obs ? `<div class="item-text">${E.esc(x.obs)}</div>` : ''}<div class="faint">${E.esc(x.dataHora || '')}${x.autor ? ' · por ' + E.esc(x.autor) : ''}</div></div>`).join('')}</details>` : ''}
+        </div>
+        <div class="right"><a class="btn btn-primary btn-sm" href="professor-avaliacao.html?turma=${encodeURIComponent(atual)}&nome=${encodeURIComponent(a.nome)}">📝 Avaliar</a></div>
+      </div>`;
+    }).join('') : `<div class="empty"><strong>${alunos.length ? 'Nenhum aluno encontrado' : 'Nenhum aluno nesta turma ainda'}</strong>${alunos.length ? '' : 'Os alunos aparecem aqui quando criam a conta nesta turma ou quando a coordenação os cadastra.'}</div>`;
+  }
+
+  $('seletor').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    atual = b.dataset.k; busca = '';
+    history.replaceState(null, '', 'professor-turmas.html?turma=' + atual);
+    seletor(); painel();
+  });
+
+  seletor(); painel();
+});
+</script>
+</body>
+</html>

@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Entrar — EduSense</title>
-<meta name="description" content="Acesse sua conta EduSense: check-ins, relatos seguros e alertas contra bullying nas escolas.">
+<meta name="description" content="Acesse sua conta EduSense: check-ins, relatos seguros e alertas contra agressões e exclusão nas escolas.">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -28,7 +28,7 @@
   <aside class="auth-side">
     <a class="brand" href="index.html" aria-label="EduSense"><span class="logo-chip" style="--logo-h:46px"><img class="logo-img" src="logoedu.png" alt="EduSense" onerror="this.parentNode.classList.add('logo-fallback');this.parentNode.textContent='EduSense'"></span></a>
     <h2 data-i18n="login.side.h">Perceba os sinais antes que virem crise.</h2>
-    <p data-i18n="login.side.p">Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.</p>
+    <p data-i18n="login.side.p">Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.</p>
     <ul>
       <li data-i18n="login.side.l1">🔒 Relatos anônimos de verdade — o nome não é salvo.</li>
       <li data-i18n="login.side.l2">📬 Retorno por e-mail quando o aluno pedir conversa.</li>
@@ -50,6 +50,7 @@
       </div>
       <div class="seg" id="segTipo" style="margin-bottom:22px;">
         <button type="button" class="seg-btn selected" data-tipo="aluno" data-i18n="login.role.student">Sou aluno</button>
+        <button type="button" class="seg-btn" data-tipo="professor" data-i18n="login.role.prof">Sou professor</button>
         <button type="button" class="seg-btn" data-tipo="coordenador" data-i18n="login.role.coord">Sou coordenador</button>
       </div>
 
@@ -72,6 +73,11 @@
           <label class="label" for="codigo" data-i18n="login.code">Código da coordenação</label>
           <input class="input" id="codigo" type="text" autocomplete="off" autocapitalize="characters" placeholder="COORD-0000" data-i18n-ph="login.code.ph">
           <div class="hint" data-i18n="login.code.hint">Você recebe o código ao ativar a escola no EduSense.</div>
+        </div>
+        <div class="field" data-so="criar professor">
+          <label class="label" for="codigoProf" data-i18n="login.prof.code">Código do professor</label>
+          <input class="input code-input" id="codigoProf" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="PROF-0000" data-i18n-ph="login.prof.code.ph">
+          <div class="hint" data-i18n="login.prof.hint">Peça o código à coordenação da sua escola.</div>
         </div>
         <div class="field" data-so="criar aluno">
           <label class="label" for="codigoAluno" data-i18n="login.student.code">Código da escola</label>
@@ -112,6 +118,7 @@
         <p class="faint" data-i18n="login.demo.lbl">Acesso rápido para demonstração e testes:</p>
         <div class="seg">
           <button type="button" class="btn btn-ghost btn-sm" data-demo="aluno" data-i18n="login.demo.student">Explorar como aluno</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-demo="professor" data-i18n="login.demo.prof">Explorar como professor</button>
           <button type="button" class="btn btn-ghost btn-sm" data-demo="coordenador" data-i18n="login.demo.coord">Explorar como coordenador</button>
         </div>
       </div>
@@ -147,6 +154,7 @@
       <div id="admResultado" class="hidden" style="margin-top:16px;">
         <h3 id="admResNome" style="margin-bottom:10px;"></h3>
         <div class="code-box"><div><small>Código da coordenação (diretores e coordenadores)</small><b id="admCoord"></b></div><button class="btn btn-ghost btn-sm" data-copiar="admCoord">Copiar</button></div>
+        <div class="code-box"><div><small>Código dos professores (a coordenação repassa aos docentes)</small><b id="admProf"></b></div><button class="btn btn-ghost btn-sm" data-copiar="admProf">Copiar</button></div>
         <div class="code-box"><div><small>Código dos alunos (a coordenação repassa aos estudantes)</small><b id="admAluno"></b></div><button class="btn btn-ghost btn-sm" data-copiar="admAluno">Copiar</button></div>
         <button class="btn btn-ghost btn-block btn-sm" id="admMsg">📋 Copiar mensagem pronta para o cliente</button>
       </div>
@@ -171,10 +179,7 @@ EduSense.ready(() => {
 
 
   function destino(user) {
-    const next = new URLSearchParams(location.search).get('next');
-    const ok = next && /^[a-z0-9-]+\.html(\?[^\s]*)?$/i.test(next);
-    const permitido = ok && user.escolaId && ((user.tipo === 'coordenador') === /^(escola-dashboard|alertas|relatos|radar|turmas|turma|relatorios|configuracoes|aluno|professor-avaliacao)\.html/i.test(next));
-    return permitido ? next : E.Auth.home(user);
+    return E.Auth.destinoApos(user, new URLSearchParams(location.search).get('next'));
   }
 
   function render() {
@@ -217,7 +222,7 @@ EduSense.ready(() => {
     if (modo === 'entrar') {
       r = await E.Auth.login(dados);
     } else {
-      r = await E.Auth.register(Object.assign(dados, { nome: $('nome').value, codigo: tipo === 'aluno' ? $('codigoAluno').value : $('codigo').value, turma: $('turma').value, confirmar: $('confirmar').value, aceite: $('aceite').checked }));
+      r = await E.Auth.register(Object.assign(dados, { nome: $('nome').value, codigo: tipo === 'aluno' ? $('codigoAluno').value : tipo === 'professor' ? $('codigoProf').value : $('codigo').value, turma: $('turma').value, confirmar: $('confirmar').value, aceite: $('aceite').checked }));
     }
     $('btnEnviar').disabled = false;
     if (!r.ok) { mostrarErro(r); return; }
@@ -241,6 +246,7 @@ EduSense.ready(() => {
     $('msgTopo').classList.remove('hidden');
   }
   $('codigo').addEventListener('input', () => { $('codigo').value = $('codigo').value.toUpperCase(); });
+  $('codigoProf').addEventListener('input', () => { $('codigoProf').value = $('codigoProf').value.toUpperCase(); });
 
   /* aluno: ao digitar um código de escola válido, a lista de turmas é carregada na hora */
   let escolaOk = '';
@@ -274,7 +280,7 @@ EduSense.ready(() => {
 
   function listaAdmin() {
     const l = E.Admin.listar();
-    $('admLista').innerHTML = l.length ? l.slice().reverse().map(e => `<div class="row"><div><b>${E.esc(e.nome)}</b><br><span class="faint">${E.esc(e.codigoCoord)} · ${E.esc(e.codigoAluno)} · ${e.alunos} aluno(s)</span></div><button class="btn btn-ghost btn-sm" data-ativa="${E.esc(e.id)}">${e.ativa ? 'Ativa ✓' : 'Inativa'}</button></div>`).join('') : '<span class="faint">Nenhuma escola ativada ainda.</span>';
+    $('admLista').innerHTML = l.length ? l.slice().reverse().map(e => `<div class="row"><div><b>${E.esc(e.nome)}</b><br><span class="faint">${E.esc(e.codigoCoord)} · ${E.esc(e.codigoProf || '')} · ${E.esc(e.codigoAluno)} · ${e.alunos} aluno(s)</span></div><button class="btn btn-ghost btn-sm" data-ativa="${E.esc(e.id)}">${e.ativa ? 'Ativa ✓' : 'Inativa'}</button></div>`).join('') : '<span class="faint">Nenhuma escola ativada ainda.</span>';
   }
   function mostrarPainel() { $('admLogin').classList.add('hidden'); $('admPainel').classList.remove('hidden'); listaAdmin(); }
 
@@ -291,7 +297,7 @@ EduSense.ready(() => {
       ultima = E.Admin.criarEscola($('admNome').value, $('admPlano').value);
       $('admErro').style.display = 'none';
       $('admResNome').textContent = ultima.nome + ' · ' + E.CFG.planos[ultima.plano].nome;
-      $('admCoord').textContent = ultima.codigoCoord; $('admAluno').textContent = ultima.codigoAluno;
+      $('admCoord').textContent = ultima.codigoCoord; $('admProf').textContent = ultima.codigoProf; $('admAluno').textContent = ultima.codigoAluno;
       $('admResultado').classList.remove('hidden'); $('admNome').value = ''; listaAdmin();
     } catch (err) { const e = $('admErro'); e.textContent = err.message; e.style.display = 'block'; }
   });
@@ -304,7 +310,7 @@ EduSense.ready(() => {
   });
   $('admMsg').addEventListener('click', async () => {
     if (!ultima) return;
-    const txt = `Olá! Sua assinatura do EduSense para ${ultima.nome} está ativa. 🎉\n\nCódigo da coordenação (para diretores e coordenadores criarem a conta): ${ultima.codigoCoord}\nCódigo dos alunos (repasse aos estudantes ao criarem a conta): ${ultima.codigoAluno}\n\nAcesse o site, crie sua conta de coordenador com o primeiro código e, depois, compartilhe o segundo com os alunos. Qualquer dúvida: ${E.CFG.emailContato}`;
+    const txt = `Olá! Sua assinatura do EduSense para ${ultima.nome} está ativa. 🎉\n\nCódigo da coordenação (para diretores e coordenadores criarem a conta): ${ultima.codigoCoord}\nCódigo dos professores (repasse aos docentes ao criarem a conta): ${ultima.codigoProf}\nCódigo dos alunos (repasse aos estudantes ao criarem a conta): ${ultima.codigoAluno}\n\nAcesse o site, crie sua conta de coordenador com o primeiro código e, depois, compartilhe os outros dois com professores e alunos. Qualquer dúvida: ${E.CFG.emailContato}`;
     const ok = await E.AI.copiar(txt); E.toast(ok ? 'Mensagem copiada!' : 'Não foi possível copiar.', ok ? 'ok' : 'erro');
   });
 

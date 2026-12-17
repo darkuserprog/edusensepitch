@@ -36,8 +36,11 @@ const CFG = {
   letrasEM: ['A', 'B', 'C'],
   localSala: 'Sala de aula',              // este local pede a sala/turma no check-in e no relato
   locais: ['Sala de aula', 'Pátio / Área de convivência', 'Cantina / Refeitório', 'Quadra / Ginásio', 'Corredores / Escadas', 'Banheiros', 'Biblioteca / Laboratório', 'Entrada / Saída da escola'],
-  tiposRelato: ['Bullying', 'Agressão verbal', 'Agressão física', 'Cyberbullying', 'Exclusão social', 'Outro'],
-  tiposCheckin: ['Apelidos ofensivos', 'Exclusão social', 'Humilhação pública', 'Agressão física', 'Ameaças', 'Cyberbullying'],
+  // Categorias específicas de ocorrência (sem rótulo genérico). Mantém os nomes que já existiam: Agressão física, Agressão verbal, Exclusão social e Outro.
+  tiposRelato: ['Agressão física', 'Agressão verbal', 'Ameaças e intimidação', 'Apelidos ofensivos', 'Humilhação pública', 'Exclusão social', 'Ofensas ou perseguição online', 'Discriminação', 'Outro'],
+  tiposCheckin: ['Apelidos ofensivos', 'Exclusão social', 'Humilhação pública', 'Agressão física', 'Ameaças e intimidação', 'Ofensas ou perseguição online'],
+  // categorias que elevam o aluno a 🔴 risco (e o alerta a prioridade alta) assim que há relato identificado
+  tiposGraves: ['Agressão física', 'Ameaças e intimidação', 'Ofensas ou perseguição online', 'Discriminação'],
   humores: [
     { e: '😄', p: 100, l: 'Muito bem' }, { e: '🙂', p: 80, l: 'Bem' }, { e: '😐', p: 60, l: 'Normal' },
     { e: '😔', p: 40, l: 'Mal' }, { e: '😢', p: 20, l: 'Muito mal' }
@@ -49,6 +52,14 @@ const CFG = {
   }
 };
 const HUM_RUINS = ['😔', '😢'];
+
+/* ---------- compatibilidade com dados gravados antes da revisão das categorias ---------- */
+// Os rótulos genéricos antigos viram categorias atuais ao ler (relatos/check-ins já salvos continuam aparecendo nos filtros e gráficos).
+const TIPO_LEGADO = { 'Bullying': 'Outro', 'Cyberbullying': 'Ofensas ou perseguição online' };
+// Um check-in antigo pode ter sido salvo com o campo de ocorrência no formato anterior. O formulário atual não preenche mais esse campo
+// (ocorrências agora são contadas pelos relatos); esta é a ÚNICA leitura do formato antigo e pode ser removida quando não houver dados legados.
+const tipoAtual = t => TIPO_LEGADO[t] || t;
+const ocorrenciaCheckin = c => !!c && (c.ocorrencia === 'Sim' || c.bullying === 'Sim');
 
 /* ---------- Supabase (inicialização segura) ----------
    Se o SDK não carregou (sem rede, bloqueado, <script> ausente) ou o createClient falhar, window.sb fica null
@@ -163,7 +174,7 @@ function atualizarBotoesTema() {
 aplicarTema();
 
 /* ---------- escolas (multi-tenancy) — Fase 2: tabela `schools` do Supabase ---------- */
-const DEMO_ESCOLA = { id: 'demo', nome: 'Escola Demonstração', plano: 'pequeno', ativa: true, demo: true, codigoCoord: '', codigoAluno: '' };
+const DEMO_ESCOLA = { id: 'demo', nome: 'Escola Demonstração', plano: 'pequeno', ativa: true, demo: true, codigoCoord: '', codigoProf: '', codigoAluno: '' };
 const todasTurmasPossiveis = () => {
   const r = [];
   CFG.series.forEach(s => CFG.letras.forEach(l => r.push(s + l)));
@@ -172,10 +183,17 @@ const todasTurmasPossiveis = () => {
 };
 // SUPABASE: tabela `schools`. listar/get/porCodigo* viram selects; criar/setAtiva só rodam no servidor (Edge Function).
 const Escolas = {
-  listar() { const l = Store.get('escolas', []); return Array.isArray(l) ? l : []; },
+  listar() {
+    const l = Store.get('escolas', []); if (!Array.isArray(l)) return [];
+    let m = false;   // escolas ativadas antes do perfil Professor ganham o código PROF-#### (mesmos 4 dígitos do COORD-####)
+    l.forEach(e => { if (!e.codigoProf && e.codigoCoord) { e.codigoProf = 'PROF-' + String(e.codigoCoord).replace(/^COORD-/, ''); m = true; } });
+    if (m) Store.set('escolas', l);
+    return l;
+  },
   get(id) { if (id === 'demo') return DEMO_ESCOLA; return Escolas.listar().find(e => e.id === id) || null; },
   atual() { return Escolas.get(tenantId()); },
   porCodigoCoord(c) { c = String(c || '').trim().toUpperCase(); return c ? (Escolas.listar().find(e => e.codigoCoord === c) || null) : null; },
+  porCodigoProf(c) { c = String(c || '').trim().toUpperCase(); return c ? (Escolas.listar().find(e => e.codigoProf === c) || null) : null; },
   porCodigoAluno(c) { c = String(c || '').trim().toUpperCase(); return c ? (Escolas.listar().find(e => e.codigoAluno === c) || null) : null; },
   limite(e) { const p = CFG.planos[(e || {}).plano]; return p ? p.limite : CFG.planos.pequeno.limite; },
   contarAlunos(id) { let n = 0; todasTurmasPossiveis().forEach(k => { n += (Store.getDe(id, 'turmaAlunos_' + k, []) || []).length; }); return n; },
@@ -193,7 +211,7 @@ const Escolas = {
     if (!CFG.planos[plano]) throw new Error('Plano inválido.');
     const l = Escolas.listar();
     let n; do { n = String(Math.floor(1000 + Math.random() * 9000)); } while (l.some(e => e.codigoCoord === 'COORD-' + n));
-    const e = { id: 'esc_' + uid(), nome, plano, ativa: true, codigoCoord: 'COORD-' + n, codigoAluno: 'EDU-' + n, criadaEm: agora() };
+    const e = { id: 'esc_' + uid(), nome, plano, ativa: true, codigoCoord: 'COORD-' + n, codigoProf: 'PROF-' + n, codigoAluno: 'EDU-' + n, criadaEm: agora() };
     l.push(e); Store.set('escolas', l);
     return e;
   },
@@ -273,12 +291,17 @@ function getRelatos() {
     if (!r.status) { r.status = 'Novo'; m = true; }
     if (!r.descricao && r.texto) { r.descricao = r.texto; m = true; }
     if (!r.texto && r.descricao) { r.texto = r.descricao; m = true; }
+    if (TIPO_LEGADO[r.tipo]) { r.tipo = TIPO_LEGADO[r.tipo]; m = true; }
   });
   if (m) Store.set('relatos', arr);
   return arr;
 }
 const saveRelatos = a => Store.set('relatos', a);
-const getCheckins = () => { const v = Store.get('checkins', []); return Array.isArray(v) ? v : []; };
+function getCheckins() {
+  const v = Store.get('checkins', []); if (!Array.isArray(v)) return [];
+  v.forEach(c => { if (c && TIPO_LEGADO[c.tipo]) c.tipo = TIPO_LEGADO[c.tipo]; });
+  return v;
+}
 function getAvaliacoes() {
   const arr = Store.get('avaliacoes', []).slice();
   const ult = Store.get('ultimaAvaliacao', null);
@@ -291,7 +314,7 @@ const ehDoUsuario = (item, u) => !!u && ((item.email && u.email && lower(item.em
 function ocorrenciasPorLocal() {
   const c = {};
   getRelatos().forEach(r => { if (r.local) c[r.local] = (c[r.local] || 0) + 1; });
-  getCheckins().forEach(k => { if (k.bullying === 'Sim' && k.local) c[k.local] = (c[k.local] || 0) + 1; });
+  getCheckins().forEach(k => { if (ocorrenciaCheckin(k) && k.local) c[k.local] = (c[k.local] || 0) + 1; });
   return c;
 }
 function gerarAlertas() {
@@ -301,13 +324,13 @@ function gerarAlertas() {
   });
   const checkins = getCheckins();
   checkins.forEach(c => {
-    if (c.bullying === 'Sim' || HUM_RUINS.includes(c.humor) || c.seguro === 'Não') {
-      const partes = [c.bullying === 'Sim' ? 'Relatou bullying' + (c.tipo ? ' (' + c.tipo + ')' : '') : '', c.local ? 'Local: ' + c.local : '', c.seguro === 'Não' ? 'Não se sentiu seguro' : '', c.conversar === 'Sim' ? 'Quer conversar com alguém' : ''].filter(Boolean);
-      out.push({ id: 'checkin:' + c.nome + ':' + c.dataHora, nivel: c.bullying === 'Sim' ? 'alto' : 'medio', tipo: 'Check-in', titulo: c.nome + ' registrou um check-in de atenção', desc: partes.join(' · ') || 'Humor ' + c.humor, quando: c.dataHora, ts: ts(c.dataHora), link: fichaLink(c.nome, c.email) });
+    if (ocorrenciaCheckin(c) || HUM_RUINS.includes(c.humor) || c.seguro === 'Não') {
+      const partes = [ocorrenciaCheckin(c) ? 'Relatou uma ocorrência' + (c.tipo ? ' (' + c.tipo + ')' : '') : '', c.local ? 'Local: ' + c.local : '', c.seguro === 'Não' ? 'Não se sentiu seguro' : '', c.conversar === 'Sim' ? 'Quer conversar com alguém' : ''].filter(Boolean);
+      out.push({ id: 'checkin:' + c.nome + ':' + c.dataHora, nivel: ocorrenciaCheckin(c) ? 'alto' : 'medio', tipo: 'Check-in', titulo: c.nome + ' registrou um check-in de atenção', desc: partes.join(' · ') || 'Humor ' + c.humor, quando: c.dataHora, ts: ts(c.dataHora), link: fichaLink(c.nome, c.email) });
     }
   });
   getRelatos().filter(r => r.status === 'Novo').forEach(r => {
-    out.push({ id: 'relato:' + r.id, nivel: (r.conversar || r.tipo === 'Agressão física') ? 'alto' : 'medio', tipo: 'Relato', titulo: 'Novo relato: ' + r.tipo, desc: (r.anonimo ? 'Anônimo' : r.nome) + ' · ' + (r.local || 'local não informado') + (r.conversar ? ' · pediu conversa' : ''), quando: r.dataHora, ts: ts(r.dataHora), link: 'relatos.html' });
+    out.push({ id: 'relato:' + r.id, nivel: (r.conversar || CFG.tiposGraves.includes(r.tipo)) ? 'alto' : 'medio', tipo: 'Relato', titulo: 'Novo relato: ' + r.tipo, desc: (r.anonimo ? 'Anônimo' : r.nome) + ' · ' + (r.local || 'local não informado') + (r.conversar ? ' · pediu conversa' : ''), quando: r.dataHora, ts: ts(r.dataHora), link: 'relatos.html' });
   });
   const locais = ocorrenciasPorLocal();
   Object.keys(locais).forEach(l => {
@@ -330,14 +353,57 @@ function gerarAlertas() {
 const alertasVistos = () => Store.get('alertasVistos', []);
 
 /* nível do aluno depois de um relato IDENTIFICADO (a regra só sobe o nível, nunca rebaixa):
-   • Bullying, Agressão física ou Cyberbullying, ou pedido de conversa  -> 🔴 risco
-   • Agressão verbal, Exclusão social ou Outro                          -> 🟡 observação
-   • reincidência (outro relato identificado do mesmo aluno em 14 dias)  -> 🔴 risco */
+   • categoria grave (CFG.tiposGraves: agressão física, ameaças e intimidação, ofensas/perseguição online, discriminação)
+     ou pedido de conversa                                                   -> 🔴 risco
+   • demais categorias (agressão verbal, apelidos ofensivos, humilhação pública, exclusão social, outro) -> 🟡 observação
+   • reincidência (outro relato identificado do mesmo aluno em 14 dias)       -> 🔴 risco */
 function statusAposRelato(u, relato) {
-  if (['Bullying', 'Agressão física', 'Cyberbullying'].indexOf(relato.tipo) !== -1 || relato.conversar) return 'risco';
+  if (CFG.tiposGraves.indexOf(tipoAtual(relato.tipo)) !== -1 || relato.conversar) return 'risco';
   const anteriores = getRelatos().filter(r => !r.anonimo && ehDoUsuario(r, u) && r.id !== relato.id && diasAtras(r.dataHora) !== null && diasAtras(r.dataHora) <= 14).length;
   return anteriores >= 1 ? 'risco' : 'obs';
 }
+
+/* ---------- visão do PROFESSOR: só dados agregados e operacionais ----------
+   Nunca devolve nome de aluno, e-mail, texto de relato nem pedido de conversa: esses dados são exclusivos da coordenação.
+   SUPABASE: na Fase 2 isto vira uma VIEW/RPC (ex.: `vw_clima_professor`) e o papel 'professor' não recebe SELECT em `reports`/`checkins`. */
+const VisaoProfessor = {
+  ocorrencias(dias) {
+    const dentro = x => { const d = diasAtras(x); return d !== null && d <= dias; };
+    const itens = [];
+    getRelatos().forEach(r => { if (dentro(r.dataHora)) itens.push({ local: r.local || 'Local não informado', tipo: tipoAtual(r.tipo) || 'Outro', sala: r.sala || '' }); });
+    getCheckins().forEach(c => { if (ocorrenciaCheckin(c) && dentro(c.dataHora)) itens.push({ local: c.local || 'Local não informado', tipo: tipoAtual(c.tipo) || 'Outro', sala: c.sala || '' }); });
+    const loc = {}, tip = {}, sal = {};
+    itens.forEach(i => {
+      const l = loc[i.local] = loc[i.local] || { local: i.local, qtd: 0, tipos: {} };
+      l.qtd++; l.tipos[i.tipo] = (l.tipos[i.tipo] || 0) + 1;
+      tip[i.tipo] = (tip[i.tipo] || 0) + 1;
+      if (i.sala) sal[i.sala] = (sal[i.sala] || 0) + 1;
+    });
+    const ord = o => Object.keys(o).map(k => [k, o[k]]).sort((a, b) => b[1] - a[1]);
+    return {
+      total: itens.length,
+      porLocal: Object.keys(loc).map(k => ({ local: k, qtd: loc[k].qtd, tipos: ord(loc[k].tipos) })).sort((a, b) => b.qtd - a.qtd),
+      porTipo: ord(tip),
+      porSala: ord(sal)
+    };
+  },
+  // humor médio por turma; só aparece com pelo menos `minimo` alunos diferentes (evita expor um aluno isolado)
+  clima(dias, minimo) {
+    const dentro = x => { const d = diasAtras(x); return d !== null && d <= dias; };
+    const alunos = todosAlunos();
+    const turmaDe = c => { const a = alunos.find(x => (c.email && x.email && lower(x.email) === lower(c.email)) || lower(x.nome) === lower(c.nome)); return a ? a.turma : ''; };
+    const por = {};
+    getCheckins().filter(c => dentro(c.dataHora)).forEach(c => {
+      const t = turmaDe(c); if (!t) return;
+      const g = por[t] = por[t] || { pessoas: {}, soma: 0, n: 0 };
+      g.pessoas[lower(c.email || c.nome)] = 1; g.soma += pontosHumor(c.humor); g.n++;
+    });
+    return turmaKeys().filter(k => por[k]).map(k => {
+      const pessoas = Object.keys(por[k].pessoas).length;
+      return { turma: k, pessoas, media: Math.round(por[k].soma / por[k].n), ok: pessoas >= (minimo || 3) };
+    });
+  }
+};
 
 /* ---------- EduSense AI (assistentes) — 100% no navegador agora; pronto para LLM real na Fase 2 ---------- */
 const pl = (n, s, p) => n + ' ' + (n === 1 ? s : p);
@@ -358,10 +424,10 @@ const EduSenseAI = {
     const media = rec.length ? Math.round(rec.reduce((t, c) => t + pontosHumor(c.humor), 0) / rec.length) : null;
     const humorMuitoBaixo = rec.some(c => c.humor === '😢');
     const inseguro = rec.some(c => c.seguro === 'Não');
-    const bullyingRecente = rec.some(c => c.bullying === 'Sim') || getRelatos().some(r => !r.anonimo && ehDoUsuario(r, u) && dentro(r.dataHora));   // bullying agora é relatado na aba Relato
+    const ocorrenciaRecente = rec.some(c => ocorrenciaCheckin(c)) || getRelatos().some(r => !r.anonimo && ehDoUsuario(r, u) && dentro(r.dataHora));   // ocorrências agora são relatadas na aba Relato
     let tom = 'inicio';
     if (ult) { const m = media !== null ? media : pontosHumor(ult.humor); tom = m >= 75 ? 'positivo' : m >= 55 ? 'neutro' : 'acolhedor'; }
-    return { total: todos.length, media, ultimo: ult ? ult.humor : null, tom, humorMuitoBaixo, inseguro, bullyingRecente, sensivel: humorMuitoBaixo || bullyingRecente || inseguro };
+    return { total: todos.length, media, ultimo: ult ? ult.humor : null, tom, humorMuitoBaixo, inseguro, ocorrenciaRecente, sensivel: humorMuitoBaixo || ocorrenciaRecente || inseguro };
   },
   saudacao(ctx) {
     return ({
@@ -384,7 +450,7 @@ const EduSenseAI = {
     },
     conflitos: {
       positivo: { t: 'Conflitos têm saída 🤝', p: 'Conversar com calma costuma resolver mais do que parece.', s: ['Espere a raiva baixar antes de falar, respire e conte até 10.', 'Use frases com "eu": "Eu me senti mal quando…" em vez de acusações.', 'Se a situação se repetir, procure a coordenação.'] },
-      neutro: { t: 'Como lidar com conflitos 🤝', p: 'Nem todo desentendimento é bullying, mas todo conflito merece cuidado.', s: ['Evite responder no calor do momento, principalmente nas redes sociais.', 'Explique como você se sentiu, sem culpar a pessoa como um todo.', 'Se houver ameaça, agressão ou repetição, avise um adulto e use o Relato.'] },
+      neutro: { t: 'Como lidar com conflitos 🤝', p: 'Nem todo desentendimento é uma agressão, mas todo conflito merece cuidado.', s: ['Evite responder no calor do momento, principalmente nas redes sociais.', 'Explique como você se sentiu, sem culpar a pessoa como um todo.', 'Se houver ameaça, agressão ou repetição, avise um adulto e use o Relato.'] },
       acolhedor: { t: 'Você não precisa enfrentar isso sozinho(a) 💜', p: 'Conflitos pesam ainda mais quando já estamos mal. Cuidar de você vem primeiro.', s: ['Afaste-se da situação se estiver difícil e vá para perto de pessoas que te fazem bem.', 'Conte a um adulto de confiança o que está acontecendo.', 'Se for repetido ou machucar, faça um Relato (pode ser anônimo) para a coordenação agir.'] }
     }
   },
@@ -491,13 +557,13 @@ const EduSenseAI = {
     const r = resumo();
     const dentro = (x, n) => { const d = diasAtras(x); return d !== null && d <= n; };
     const ck = getCheckins(), ck7 = ck.filter(c => dentro(c.dataHora, 7));
-    const neg7 = ck7.filter(c => c.bullying === 'Sim' || HUM_RUINS.includes(c.humor) || c.seguro === 'Não').length;
+    const neg7 = ck7.filter(c => ocorrenciaCheckin(c) || HUM_RUINS.includes(c.humor) || c.seguro === 'Não').length;
     const rel = getRelatos(), rel7 = rel.filter(x => dentro(x.dataHora, 7)), novos = rel.filter(x => x.status === 'Novo');
     const pedidosRel = rel.filter(x => x.conversar && x.status !== 'Resolvido').length;
     const pedidosCk = new Set(ck.filter(c => c.conversar === 'Sim' && dentro(c.dataHora, 14)).map(c => lower(c.email || c.nome))).size;
     const loc = {};
     rel.filter(x => dentro(x.dataHora, 14)).forEach(x => { if (x.local) loc[x.local] = (loc[x.local] || 0) + 1; });
-    ck.filter(c => c.bullying === 'Sim' && dentro(c.dataHora, 14) && c.local).forEach(c => { loc[c.local] = (loc[c.local] || 0) + 1; });
+    ck.filter(c => ocorrenciaCheckin(c) && dentro(c.dataHora, 14) && c.local).forEach(c => { loc[c.local] = (loc[c.local] || 0) + 1; });
     const topLoc = Object.entries(loc).sort((a, b) => b[1] - a[1])[0] || null;
     const iso = gerarAlertas().filter(a => a.tipo === 'Isolamento').length;
     const turmas = turmaKeys().map(k => { const al = getTurma(k); const ri = al.filter(a => a.status === 'risco').length, ob = al.filter(a => a.status === 'obs').length; return { k, ri, ob, score: ri * 4 + ob }; }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
@@ -622,18 +688,35 @@ const Auth = {
   home(x) {   // aceita o usuário ou só o tipo
     const tipo = typeof x === 'string' ? x : (x && x.tipo);
     if (tipo === 'coordenador') return 'escola-dashboard.html';
+    if (tipo === 'professor') return 'professor-dashboard.html';
     if (typeof x === 'object' && x && !x.escolaId) return 'vincular-escola.html';
     return 'aluno-checkin.html';
+  },
+  // páginas que cada perfil pode abrir via ?next= depois do login (evita redirecionar para uma tela de outro perfil)
+  AREAS: {
+    coordenador: /^(escola-dashboard|alertas|relatos|radar|turmas|turma|relatorios|configuracoes|aluno|professor-avaliacao)\.html/i,
+    professor: /^(professor-dashboard|professor-turmas|professor-avaliacao)\.html/i,
+    aluno: /^(aluno-dashboard|aluno-checkin|aluno-configuracoes|relato)\.html/i
+  },
+  destinoApos(user, next) {
+    const ok = next && /^[a-z0-9-]+\.html(\?[^\s]*)?$/i.test(next);
+    const area = Auth.AREAS[user.tipo];
+    return (ok && user.escolaId && area && area.test(next)) ? next : Auth.home(user);
   },
   async register(d) {
     const nome = (d.nome || '').trim(), email = lower(d.email);
     if (nome.length < 3) return { ok: false, cod: 'nome', erro: 'Informe seu nome completo.' };
     if (!validEmail(email)) return { ok: false, cod: 'email', erro: 'Informe um e-mail válido.' };
+    if (['aluno', 'professor', 'coordenador'].indexOf(d.tipo) === -1) return { ok: false, cod: 'tipo', erro: 'Escolha o seu perfil.' };
     let escola = null;
     if (d.tipo === 'coordenador') {
       escola = Escolas.porCodigoCoord(d.codigo);
       if (!escola) return { ok: false, cod: 'codigo', erro: 'Código da coordenação inválido. Use o código COORD-0000 fornecido ao ativar a escola.' };
       if (!escola.ativa) return { ok: false, cod: 'inativa', erro: 'A assinatura desta escola está inativa. Fale com a equipe EduSense.' };
+    } else if (d.tipo === 'professor') {
+      escola = Escolas.porCodigoProf(d.codigo);
+      if (!escola) return { ok: false, cod: 'codigoProf', erro: 'Código do professor inválido. Peça o código PROF-0000 à coordenação da sua escola.' };
+      if (!escola.ativa) return { ok: false, cod: 'inativa', erro: 'A assinatura desta escola está inativa. Fale com a coordenação ou com a equipe EduSense.' };
     } else {   // aluno: o código da escola e a turma são validados já no cadastro (1 etapa)
       const v = Auth.validarCodigoAluno(d.codigo);
       if (!v.ok) return v;
@@ -687,11 +770,13 @@ const Auth = {
     return { ok: true, escola: v.escola, user: users[i] };
   },
   demo(tipo) {   // modo demonstração: sem código, numa escola de testes isolada ("demo")
+    const MODELOS = { coordenador: ['coordenacao@demo.edusense.app', 'Coordenação Demo'], professor: ['professor@demo.edusense.app', 'Professor Demo'], aluno: ['aluno@demo.edusense.app', 'Aluno Demo'] };
+    if (!MODELOS[tipo]) tipo = 'aluno';
     const users = Store.get('usuarios', []);
-    const email = tipo === 'coordenador' ? 'coordenacao@demo.edusense.app' : 'aluno@demo.edusense.app';
+    const email = MODELOS[tipo][0];
     let u = users.find(x => x.email === email);
     if (!u) {
-      u = { id: uid(), nome: tipo === 'coordenador' ? 'Coordenação Demo' : 'Aluno Demo', email, tipo, turma: tipo === 'aluno' ? '6A' : '', senhaHash: 'demo', criadoEm: agora(), demo: true };
+      u = { id: uid(), nome: MODELOS[tipo][1], email, tipo, turma: tipo === 'aluno' ? '6A' : '', senhaHash: 'demo', criadoEm: agora(), demo: true };
       users.push(u);
     }
     u.escolaId = 'demo'; Store.set('usuarios', users);
@@ -743,37 +828,52 @@ function confirmar(msg, op) {
 }
 
 /* ---------- shell (sidebar / topbar) ---------- */
+/* perfil "efetivo" da tela: páginas com data-role="equipe" servem coordenação E professor, cada um com o seu menu */
+function papelEfetivo() {
+  const r = document.body.dataset.role;
+  if (r === 'equipe') { const u = Auth.current(); return u && u.tipo === 'professor' ? 'prof' : 'coord'; }
+  return r;
+}
 function buildShell() {
-  const role = document.body.dataset.role, main = document.getElementById('page');
-  if (!main || (role !== 'coord' && role !== 'aluno')) return;
+  const role = papelEfetivo(), main = document.getElementById('page');
+  if (!main || (role !== 'coord' && role !== 'aluno' && role !== 'prof')) return;
   const u = Auth.current() || { nome: 'Visitante', email: '', tipo: '' };
-  const ativo = document.body.dataset.nav || '', titulo = document.body.dataset.title || '';
-  const wrap = document.createElement('div'); wrap.className = 'app app-' + role;
-  const userChip = `<div class="user-chip"><span class="avatar">${esc(initials(u.nome))}</span><span class="user-info"><strong>${esc(u.nome)}</strong><small>${esc(u.email || (role === 'coord' ? 'Coordenação' : 'Aluno'))}</small></span></div>`;
+  const ativo = (role === 'prof' && document.body.dataset.navProf) || document.body.dataset.nav || '', titulo = document.body.dataset.title || '';
+  const wrap = document.createElement('div'); wrap.className = 'app app-' + (role === 'aluno' ? 'aluno' : 'coord') + (role === 'prof' ? ' app-prof' : '');
+  const rotuloPerfil = role === 'coord' ? 'Coordenação' : role === 'prof' ? 'Professor(a)' : 'Aluno';
+  const userChip = `<div class="user-chip"><span class="avatar">${esc(initials(u.nome))}</span><span class="user-info"><strong>${esc(u.nome)}</strong><small>${esc(u.email || rotuloPerfil)}</small></span></div>`;
   const sair = `<button class="btn btn-ghost btn-sm" id="btnSair" title="Sair">${icon('out')}<span class="lbl">Sair</span></button>`;
   const temaBtn = `<button class="btn btn-ghost btn-sm" data-theme-toggle></button>`;
 
-  if (role === 'coord') {
-    const novos = getRelatos().filter(r => r.status === 'Novo').length;
-    const al = resumo().risco;   // selo de Alertas = alunos em nível Risco
-    const links = [
-      ['escola-dashboard.html', 'dashboard', 'Dashboard', 0], ['alertas.html', 'bell', 'Alertas', al], ['relatos.html', 'msg', 'Relatos', novos],
-      ['radar.html', 'radar', 'Radar', 0], ['turmas.html', 'users', 'Turmas', 0], ['relatorios.html', 'chart', 'Relatórios', 0], ['configuracoes.html', 'settings', 'Configurações', 0]
-    ];
+  if (role === 'coord' || role === 'prof') {
+    let links, rodape;
+    if (role === 'coord') {
+      const novos = getRelatos().filter(r => r.status === 'Novo').length;
+      const al = resumo().risco;   // selo de Alertas = alunos em nível Risco
+      links = [
+        ['escola-dashboard.html', 'dashboard', 'Dashboard', 0], ['alertas.html', 'bell', 'Alertas', al], ['relatos.html', 'msg', 'Relatos', novos],
+        ['radar.html', 'radar', 'Radar', 0], ['turmas.html', 'users', 'Turmas', 0], ['relatorios.html', 'chart', 'Relatórios', 0], ['configuracoes.html', 'settings', 'Configurações', 0]
+      ];
+      rodape = '🔒 LGPD · Privacy by Design';
+    } else {   // professor: nenhum selo/contagem de relatos ou alunos em risco (dados da coordenação)
+      links = [['professor-dashboard.html', 'dashboard', 'Painel da sala', 0], ['professor-turmas.html', 'users', 'Turmas e alunos', 0], ['professor-avaliacao.html', 'edit', 'Avaliar aluno', 0]];
+      rodape = '🔒 LGPD · acesso de professor (dados agregados)';
+    }
     const cfgEscola = Store.get('escolaConfig', {});
+    const home = links[0][0];
     wrap.innerHTML = `
       <div class="scrim"></div>
       <aside class="sidebar" id="sidebar">
-        <a class="brand" href="escola-dashboard.html" aria-label="EduSense">${logoHTML(34)}</a>
+        <a class="brand" href="${home}" aria-label="EduSense">${logoHTML(34)}</a>
         <nav class="nav" aria-label="Navegação principal">${links.map(l => `<a href="${l[0]}" class="${ativo === l[0].replace('.html', '') ? 'active' : ''}">${icon(l[1])}<span>${l[2]}</span>${l[3] ? `<span class="count">${l[3] > 99 ? '99+' : l[3]}</span>` : ''}</a>`).join('')}</nav>
-        <div class="sidebar-foot"><strong>${esc((Escolas.atual() || {}).nome || cfgEscola.nome || 'Sua escola')}</strong><br>🔒 LGPD · Privacy by Design</div>
+        <div class="sidebar-foot"><strong>${esc((Escolas.atual() || {}).nome || cfgEscola.nome || 'Sua escola')}</strong><br>${rodape}</div>
       </aside>
       <div class="content">
         <header class="topbar"><button class="btn btn-ghost btn-sm menu-btn" id="btnMenu" aria-label="Abrir menu">${icon('menu')}</button><div class="topbar-title">${esc(titulo)}</div><div class="topbar-right">${temaBtn}${userChip}${sair}</div></header>
       </div>`;
     wrap.querySelector('.content').appendChild(main);
   } else {
-    const tabs = [['aluno-dashboard.html', 'home', 'Início'], ['aluno-checkin.html', 'check', 'Check-in'], ['relato.html', 'shield', 'Relato']];
+    const tabs = [['aluno-dashboard.html', 'home', 'Início'], ['aluno-checkin.html', 'check', 'Check-in'], ['relato.html', 'shield', 'Relato'], ['aluno-configuracoes.html', 'settings', 'Configurações']];
     wrap.innerHTML = `
       <header class="s-top"><div class="s-top-in">
         <a class="brand" href="aluno-dashboard.html" aria-label="EduSense">${logoHTML(30)}</a>
@@ -789,15 +889,16 @@ function buildShell() {
 }
 
 /* ---------- guarda de acesso + boot ---------- */
+// quem pode abrir cada tipo de tela (data-role). "equipe" = coordenação e professor.
+const PAPEIS = { coord: ['coordenador'], prof: ['professor'], equipe: ['coordenador', 'professor'], aluno: ['aluno'], setup: ['aluno'] };
 function guard() {
   const role = document.body.dataset.role;
-  if (role !== 'coord' && role !== 'aluno' && role !== 'setup') return true;
+  if (!PAPEIS[role]) return true;   // páginas públicas
   const u = Auth.current();
-  const alvo = role === 'coord' ? 'coordenador' : 'aluno';
   if (!u) { location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); return false; }
-  if (u.tipo !== alvo) { location.replace(Auth.home(u)); return false; }
+  if (PAPEIS[role].indexOf(u.tipo) === -1) { location.replace(Auth.home(u)); return false; }   // perfil errado: volta para a casa do próprio perfil
   if (role === 'setup') { if (u.escolaId) { location.replace(Auth.home(u)); return false; } return true; }   // tela de vínculo do aluno
-  if (!u.escolaId) {   // aluno sem escola vai para o vínculo; conta de coordenação sem escola precisa entrar de novo
+  if (!u.escolaId) {   // aluno sem escola vai para o vínculo; conta de coordenação/professor sem escola precisa entrar de novo
     if (u.tipo === 'aluno') { location.replace('vincular-escola.html'); return false; }
     SESSAO.forEach(Store.del); location.replace('login.html?msg=semescola'); return false;
   }
@@ -810,7 +911,7 @@ function boot() {
   if (!guard()) { bloqueado = true; return; }
   try {
     buildShell();
-    const papel = document.body.dataset.role;
+    const papel = papelEfetivo();   // o assistente Edu existe para aluno e coordenação; professor não recebe resumos da coordenação
     if (papel === 'coord' || papel === 'aluno') EduSenseAI.montarAssistente(papel);
     document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', alternarTema));
     atualizarBotoesTema();
@@ -831,16 +932,6 @@ w.EduSense = {
   Auth, turmaKeys, nomeTurma, getTurma, setTurma, todosAlunos, resumo, adicionarAlunoTurma, fichaLink,
   getRelatos, saveRelatos, getCheckins, getAvaliacoes, ehDoUsuario, ocorrenciasPorLocal, gerarAlertas, alertasVistos,
   toast, confirmar, ready: readyPagina, sb: w.sb, supabaseOk: () => !!w.sb, alternarTema, temaAtual, atualizarBotoesTema, HUM_RUINS,
-  Escolas, Admin, statusAposRelato, AI: EduSenseAI, gerarResumoIA, limiteAlunos: () => Escolas.limite(Escolas.atual())
+  Escolas, Admin, statusAposRelato, ocorrenciaCheckin, Prof: VisaoProfessor, papelEfetivo, AI: EduSenseAI, gerarResumoIA, limiteAlunos: () => Escolas.limite(Escolas.atual())
 };
 })(window);
-async function salvarCheckinSupabase(dados) {
-  if (!window.sb) return;
-  const { error } = await window.sb.from('checkins').insert([{
-    turma: dados.turma,
-    humor: dados.humor,
-    nivel_energia: Number(dados.nivel_energia),
-    mensagem: dados.mensagem
-  }]);
-  if (error) console.warn('Erro ao salvar check-in no Supabase:', error);
-}

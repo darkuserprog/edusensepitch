@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -51,7 +51,7 @@
     <div class="field">
       <span class="label">Gostaria de conversar com a coordenação?</span>
       <div class="seg" data-grupo="conversar"><button type="button" class="seg-btn">Sim</button><button type="button" class="seg-btn">Não</button></div>
-      <div class="hint">Aconteceu algo com você ou com um colega? Use a aba <a href="relato.html">Relato</a>: é lá que se conta bullying, de forma identificada ou anônima.</div>
+      <div class="hint">Aconteceu algo com você ou com um colega? Use a aba <a href="relato.html">Relato</a>: é lá que você conta o que aconteceu (agressão, humilhação, ameaça, exclusão...), de forma identificada ou anônima.</div>
     </div>
 
     <div class="field">
@@ -120,29 +120,12 @@ EduSense.ready(() => {
       conversar: sel.conversar, observacoes: $('obs').value.trim()
     };
 
+    // SUPABASE-HOOK: se a sua versão em produção grava em `checkins`, mantenha aqui o mesmo insert (o objeto `checkin` abaixo NÃO mudou de formato).
     const lista = E.getCheckins(); lista.push(checkin);
     if (!E.Store.set('checkins', lista)) return erro('Não foi possível salvar neste navegador. Tente novamente.');
 
-    const turma = u.turma || E.Store.str('turmaAluno');
-
-    if (window.sb) {
-      const resumo = [
-        checkin.observacoes,
-        `Seguro: ${checkin.seguro}`,
-        `Conversar: ${checkin.conversar}`
-      ].filter(Boolean).join(' | ');
-
-      window.sb.from('checkins').insert([{
-        turma: turma || '',
-        humor: checkin.humor,
-        nivel_energia: null,
-        mensagem: resumo
-      }]).then(({ error }) => {
-        if (error) console.warn('Erro ao enviar check-in para o Supabase:', error);
-      });
-    }
-
     // atualiza o status do aluno na turma (só sobe, nunca rebaixa o que o coordenador definiu)
+    const turma = u.turma || E.Store.str('turmaAluno');
     if (turma) {
       const alunos = E.getTurma(turma);
       const i = alunos.findIndex(a => (u.email && a.email && E.lower(a.email) === E.lower(u.email)) || E.lower(a.nome) === E.lower(u.nome));

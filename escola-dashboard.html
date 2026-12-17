@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -47,6 +47,10 @@
     <div class="code-box hidden" id="boxCodigoAluno" style="margin:16px 0 0;">
       <div><small>Código de convite dos alunos: passe aos estudantes para criarem a conta</small><b id="codigoAlunoDash"></b></div>
       <button type="button" class="btn btn-primary btn-sm" id="btnCopiarCodigo">📋 Copiar código</button>
+    </div>
+    <div class="code-box hidden" id="boxCodigoProf" style="margin:10px 0 0;">
+      <div><small>Código de convite dos professores: eles veem a sala de aula e dados agregados, sem relatos individuais</small><b id="codigoProfDash"></b></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCopiarCodigoProf">📋 Copiar código</button>
     </div>
   </div>
 
@@ -125,6 +129,15 @@ EduSense.ready(() => {
     });
   }
 
+  if (!escola.demo && escola.codigoProf) {
+    $('codigoProfDash').textContent = escola.codigoProf;
+    $('boxCodigoProf').classList.remove('hidden');
+    $('btnCopiarCodigoProf').addEventListener('click', async () => {
+      const ok = await E.AI.copiar(escola.codigoProf);
+      E.toast(ok ? 'Código copiado! Envie aos professores.' : 'Não foi possível copiar automaticamente.', ok ? 'ok' : 'erro');
+    });
+  }
+
   // distribuição
   if (!r.total) {
     $('distribuicao').innerHTML = '<div class="empty"><strong>Nenhum aluno cadastrado ainda</strong>Eles aparecem aqui quando criam conta ou quando você os adiciona em Turmas.</div>';
@@ -150,7 +163,7 @@ EduSense.ready(() => {
 
   // atividade recente
   const feed = [];
-  checkins.forEach(c => feed.push({ t: E.ts(c.dataHora), txt: `<strong>${E.esc(c.nome)}</strong> fez um check-in ${c.humor}${c.bullying === 'Sim' ? ' e relatou bullying' : ''}`, q: c.dataHora, n: c.bullying === 'Sim' ? 'alto' : (E.HUM_RUINS.includes(c.humor) ? 'medio' : '') }));
+  checkins.forEach(c => feed.push({ t: E.ts(c.dataHora), txt: `<strong>${E.esc(c.nome)}</strong> fez um check-in ${c.humor}${E.ocorrenciaCheckin(c) ? ' e registrou uma ocorrência' : ''}`, q: c.dataHora, n: E.ocorrenciaCheckin(c) ? 'alto' : (E.HUM_RUINS.includes(c.humor) ? 'medio' : '') }));
   relatos.forEach(x => feed.push({ t: E.ts(x.dataHora), txt: `Novo relato <strong>${E.esc(x.tipo)}</strong> em ${E.esc(x.local)}`, q: x.dataHora, n: 'alto' }));
   feed.sort((a, b) => b.t - a.t);
   $('atividade').innerHTML = feed.length ? feed.slice(0, 6).map(f => `<div class="feed-item"><span class="feed-dot ${f.n}"></span><div><div>${f.txt}</div><div class="faint">${E.esc(f.q)}</div></div></div>`).join('') : '<div class="empty">Sem atividade ainda.</div>';

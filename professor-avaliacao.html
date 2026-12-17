@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,11 +21,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </head>
-<body data-role="coord" data-nav="relatorios" data-title="Avaliação do aluno">
+<body data-role="equipe" data-nav="relatorios" data-nav-prof="professor-avaliacao" data-title="Avaliação do aluno">
 
 <main id="page" class="page" style="max-width:760px;">
 
-  <div class="crumb"><a href="relatorios.html">← Voltar para Relatórios</a></div>
+  <div class="crumb"><a id="voltar" href="relatorios.html">← Voltar para Relatórios</a></div>
   <div class="page-head">
     <div>
       <h1>Avaliação do aluno</h1>
@@ -69,6 +69,12 @@
 EduSense.ready(() => {
   const E = EduSense, $ = id => document.getElementById(id);
   const p = new URLSearchParams(location.search);
+  const u = E.Auth.current(), professor = u && u.tipo === 'professor';
+  if (professor) {   // o professor volta para a sua área e não vê links da coordenação
+    $('voltar').href = 'professor-turmas.html' + (p.get('turma') ? '?turma=' + encodeURIComponent(p.get('turma')) : '');
+    $('voltar').textContent = '← Voltar para Turmas e alunos';
+    $('vazio').innerHTML = '<strong>Nenhum aluno cadastrado</strong>A coordenação precisa cadastrar os alunos nas turmas para você poder avaliá-los.';
+  }
 
   let total = 0;
   E.turmaKeys().forEach(k => {
@@ -88,13 +94,13 @@ EduSense.ready(() => {
     const av = {
       id: E.uid(), aluno: nome, turma, email: dados ? dados.email || '' : '',
       participacao: $('participacao').value, interacao: $('interacao').value, mudanca: $('mudanca').value,
-      obs: $('obs').value.trim(), dataHora: E.agora()
+      obs: $('obs').value.trim(), dataHora: E.agora(), autor: u ? u.nome : ''
     };
     const hist = E.Store.get('avaliacoes', []); hist.push(av);
     E.Store.set('avaliacoes', hist);
     E.Store.set('ultimaAvaliacao', av);   // compatibilidade
-    E.toast('Avaliação salva. Levando você aos alertas...');
-    setTimeout(() => location.href = 'alertas.html', 900);
+    E.toast(professor ? 'Avaliação salva.' : 'Avaliação salva. Levando você aos alertas...');
+    setTimeout(() => location.href = professor ? 'professor-turmas.html?turma=' + encodeURIComponent(turma) : 'alertas.html', 900);
   });
 });
 </script>

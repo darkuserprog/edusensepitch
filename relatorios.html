@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -52,13 +52,13 @@
 
   <div class="heatmap">
     <h2>🔥 Mapa de calor — locais críticos</h2>
-    <p class="card-sub" style="margin:4px 0 0;">Soma de relatos e check-ins com bullying por local.</p>
+    <p class="card-sub" style="margin:4px 0 0;">Soma de relatos e check-ins com ocorrência registrada, por local.</p>
     <div class="grid" id="heat"></div>
     <div class="legenda"><span class="l-red">Crítico (3 ou mais)</span><span class="l-yellow">Atenção (1 a 2)</span><span class="l-green">Sem ocorrências</span></div>
   </div>
 
   <div class="grid-2">
-    <div class="card"><h2>📊 Ocorrências por tipo</h2><p class="card-sub">Relatos e check-ins com bullying.</p><div id="tipos"></div></div>
+    <div class="card"><h2>📊 Ocorrências por tipo</h2><p class="card-sub">Relatos e check-ins com ocorrência registrada, por categoria.</p><div id="tipos"></div></div>
     <div class="card"><h2>😊 Humor nos check-ins</h2><p class="card-sub">Distribuição no período.</p><div id="humores"></div></div>
   </div>
 
@@ -95,20 +95,20 @@ EduSense.ready(() => {
     $('iRelatos').textContent = relatos.length;
     $('iRelatosSub').textContent = relatos.filter(x => x.status !== 'Resolvido').length + ' em aberto · ' + anon + ' anônimo' + (anon === 1 ? '' : 's');
     $('iCheckins').textContent = checkins.length;
-    $('iCheckinsSub').textContent = checkins.filter(c => c.bullying === 'Sim' || E.HUM_RUINS.includes(c.humor)).length + ' de atenção';
+    $('iCheckinsSub').textContent = checkins.filter(c => E.ocorrenciaCheckin(c) || E.HUM_RUINS.includes(c.humor)).length + ' de atenção';
     $('iConversas').textContent = E.getRelatos().filter(x => x.conversar && x.status !== 'Resolvido').length;
 
     // heatmap
     const loc = {}; E.getLocais(true).forEach(l => loc[l] = 0);
     relatos.forEach(x => { if (x.local) loc[x.local] = (loc[x.local] || 0) + 1; });
-    checkins.forEach(c => { if (c.bullying === 'Sim' && c.local) loc[c.local] = (loc[c.local] || 0) + 1; });
+    checkins.forEach(c => { if (E.ocorrenciaCheckin(c) && c.local) loc[c.local] = (loc[c.local] || 0) + 1; });
     $('heat').innerHTML = Object.entries(loc).sort((a, b) => b[1] - a[1]).map(([l, q]) =>
       `<div class="box ${q >= 3 ? 'red' : q >= 1 ? 'yellow' : 'green'}">${E.esc(l)}<small>${q} ocorrência${q === 1 ? '' : 's'}</small></div>`).join('');
 
     // tipos
     const tp = {};
     relatos.forEach(x => { if (x.tipo) tp[x.tipo] = (tp[x.tipo] || 0) + 1; });
-    checkins.forEach(c => { if (c.bullying === 'Sim' && c.tipo) tp[c.tipo] = (tp[c.tipo] || 0) + 1; });
+    checkins.forEach(c => { if (E.ocorrenciaCheckin(c) && c.tipo) tp[c.tipo] = (tp[c.tipo] || 0) + 1; });
     const tl = Object.entries(tp).sort((a, b) => b[1] - a[1]);
     $('tipos').innerHTML = tl.length ? tl.map(([t, q]) => `<div class="bar-row"><span class="bar-label">${E.esc(t)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(q / tl[0][1] * 100)}%"></div></div><span class="bar-val">${q}</span></div>`).join('') : '<div class="empty">Nenhuma ocorrência no período.</div>';
 
@@ -135,7 +135,7 @@ EduSense.ready(() => {
     const dias = +$('periodo').value;
     const linhas = [['Origem', 'Data/hora', 'Tipo', 'Local', 'Detalhe']];
     E.getRelatos().filter(r => noPeriodo(r.dataHora, dias)).forEach(r => linhas.push(['Relato', r.dataHora, r.tipo, r.local, r.status]));
-    E.getCheckins().filter(c => noPeriodo(c.dataHora, dias) && c.bullying === 'Sim').forEach(c => linhas.push(['Check-in', c.dataHora, c.tipo, c.local, 'Bullying relatado']));
+    E.getCheckins().filter(c => noPeriodo(c.dataHora, dias) && E.ocorrenciaCheckin(c)).forEach(c => linhas.push(['Check-in', c.dataHora, c.tipo, c.local, 'Ocorrência relatada']));
     E.baixar('relatorio-edusense.csv', E.csv(linhas), 'text/csv;charset=utf-8');
   });
 

@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduSense — prevenção inteligente contra bullying e promoção do bem-estar nas escolas.">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logoedu-icon.png">
 <link rel="apple-touch-icon" href="logoedu-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EduSense">
-<meta property="og:title" content="EduSense — Prevenção inteligente contra bullying nas escolas">
-<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra bullying, isolamento e sofrimento emocional.">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
 <meta property="og:image" content="og-image.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
@@ -67,6 +67,7 @@
     <div id="blocoCodigos">
       <div class="code-box"><div><small>Código dos alunos: passe aos estudantes para criarem a conta e entrarem na escola</small><b id="codAluno"></b></div><button class="btn btn-ghost btn-sm" data-copiar="codAluno">Copiar</button></div>
       <div class="code-box"><div><small>Código da coordenação: para outros coordenadores criarem a conta (não compartilhe com alunos)</small><b id="codCoord"></b></div><button class="btn btn-ghost btn-sm" data-copiar="codCoord">Copiar</button></div>
+      <div class="code-box"><div><small>Código dos professores: para docentes criarem a conta e acessarem a visão de sala de aula (sem relatos individuais, e-mails ou pedidos de conversa)</small><b id="codProf"></b></div><button class="btn btn-ghost btn-sm" data-copiar="codProf">Copiar</button></div>
     </div>
   </div>
 
@@ -120,7 +121,7 @@ EduSense.ready(() => {
   const plano = E.CFG.planos[escola.plano] || E.CFG.planos.pequeno;
   const total = E.resumo().total;
   $('planoInfo').textContent = escola.demo ? 'Você está na escola de demonstração. Os códigos só existem para escolas ativadas.' : plano.nome + ' · ' + total + ' de ' + plano.limite + ' alunos · assinatura ' + (escola.ativa ? 'ativa' : 'inativa');
-  if (escola.demo) $('blocoCodigos').classList.add('hidden'); else { $('codAluno').textContent = escola.codigoAluno || '—'; $('codCoord').textContent = escola.codigoCoord || '—'; }
+  if (escola.demo) $('blocoCodigos').classList.add('hidden'); else { $('codAluno').textContent = escola.codigoAluno || '—'; $('codCoord').textContent = escola.codigoCoord || '—'; $('codProf').textContent = escola.codigoProf || '—'; }
   $('cardCodigos').addEventListener('click', async e => {
     const c = e.target.closest('[data-copiar]'); if (!c) return;
     const ok = await E.AI.copiar($(c.dataset.copiar).textContent); E.toast(ok ? 'Código copiado!' : 'Não foi possível copiar.', ok ? 'ok' : 'erro');
@@ -213,7 +214,7 @@ EduSense.ready(() => {
       if (!arr.some(a => E.lower(a.nome) === E.lower(n))) { arr.push({ nome: n, email: '', status: s }); E.setTurma(k, arr); }
     }));
     const ck = E.getCheckins();
-    const add = (nome, dias, humor, bu, local, tipo, conv) => ck.push({ id: E.uid(), nome, email: '', dataHora: dataAtras(dias), humor, seguro: bu === 'Sim' ? 'Não' : 'Sim', bullying: bu, local: local || '', sala: '', tipo: tipo || '', conversar: conv || 'Não', observacoes: '' });
+    const add = (nome, dias, humor, bu, local, tipo, conv) => ck.push({ id: E.uid(), nome, email: '', dataHora: dataAtras(dias), humor, seguro: bu === 'Sim' ? 'Não' : 'Sim', ocorrencia: bu, local: local || '', sala: '', tipo: tipo || '', conversar: conv || 'Não', observacoes: '' });
     add('Pedro Henrique Alves', 5, '😔', 'Sim', 'Cantina / Refeitório', 'Apelidos ofensivos', 'Sim');
     add('Pedro Henrique Alves', 3, '😢', 'Não'); add('Pedro Henrique Alves', 2, '😔', 'Não'); add('Pedro Henrique Alves', 1, '😢', 'Sim', 'Cantina / Refeitório', 'Exclusão social');
     add('Rafael Nunes', 4, '😐', 'Sim', 'Quadra / Ginásio', 'Humilhação pública'); add('Lucas Ferreira', 2, '😔', 'Não'); add('Marina Costa', 1, '😄', 'Não');
@@ -221,9 +222,9 @@ EduSense.ready(() => {
     E.Store.set('checkins', ck);
     const rl = E.getRelatos();
     const addR = (nome, anon, tipo, local, dias, desc, conv, email, status) => rl.push({ id: E.uid(), nome: anon ? 'Anônimo' : nome, email: anon ? '' : (email || ''), anonimo: anon, conversar: !!conv, tipo, local, sala: '', descricao: anon ? '' : desc, texto: anon ? '' : desc, semDetalhes: !!anon, dataHora: dataAtras(dias), status: status || 'Novo' });
-    addR('', true, 'Bullying', 'Cantina / Refeitório', 2, 'Um grupo coloca apelidos em um colega toda vez que ele passa na fila da cantina.');
+    addR('', true, 'Apelidos ofensivos', 'Cantina / Refeitório', 2, 'Um grupo coloca apelidos em um colega toda vez que ele passa na fila da cantina.');
     addR('Rafael Nunes', false, 'Humilhação pública', 'Quadra / Ginásio', 3, 'Fui chamado de apelidos na frente de todo mundo durante a aula de educação física.', true, 'rafael@exemplo.com');
-    addR('', true, 'Cyberbullying', 'Corredores / Escadas', 6, 'Fizeram piada com a foto de uma colega no grupo da turma.', false, '', 'Em acompanhamento');
+    addR('', true, 'Ofensas ou perseguição online', 'Corredores / Escadas', 6, 'Fizeram piada com a foto de uma colega no grupo da turma.', false, '', 'Em acompanhamento');
     addR('', true, 'Exclusão social', 'Cantina / Refeitório', 8, 'Ninguém deixa um colega sentar na mesa do lanche.', false, '', 'Resolvido');
     E.saveRelatos(rl);
     E.toast('Dados de demonstração criados.'); setTimeout(() => location.reload(), 700);

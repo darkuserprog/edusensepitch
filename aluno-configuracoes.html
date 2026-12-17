@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<title>Configurações — EduSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</head>
+<body data-role="aluno" data-nav="aluno-configuracoes" data-title="Configurações">
+
+<main id="page" class="page">
+
+  <div class="page-head">
+    <div>
+      <h1>Configurações</h1>
+      <p class="sub">Aparência, sua conta e os dados guardados neste aparelho.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🎨 Aparência</h2>
+    <p class="card-sub">Tema atual: <strong id="temaAtual"></strong>. Troque quando quiser; a escolha fica salva neste aparelho.</p>
+    <button type="button" class="btn btn-ghost" id="btnTema"></button>
+  </div>
+
+  <div class="card">
+    <h2>👤 Minha conta</h2>
+    <p class="card-sub" id="conta"></p>
+    <button type="button" class="btn btn-ghost" id="btnSairConta">Encerrar sessão</button>
+  </div>
+
+  <div class="card">
+    <h2>🧹 Dados neste aparelho</h2>
+    <p class="card-sub">Você pode apagar o que ficou guardado neste navegador. Isso <strong>não</strong> apaga o que já foi enviado ao servidor da escola.</p>
+    <div class="item"><div class="item-text">Hoje há <strong id="qCheckins">0</strong> check-in(s) e <strong id="qRelatos">0</strong> relato(s) identificado(s) seus guardados aqui.</div></div>
+    <ul class="tip" style="margin:12px 0 4px; padding-left:20px;">
+      <li><strong>Será apagado deste aparelho:</strong> seus check-ins, seus relatos enviados com o seu nome, o histórico de humor e os avisos do assistente Edu.</li>
+      <li><strong>Será mantido:</strong> sua conta e o acesso (você continua conectado), os dados da escola e da turma e tudo o que já foi enviado ao servidor.</li>
+      <li><strong>Relatos anônimos</strong> não ficam ligados a você, por isso não podem ser reconhecidos nem apagados daqui.</li>
+    </ul>
+    <button type="button" class="btn btn-danger" id="btnLimpar" style="margin-top:12px;">Apagar meus dados deste aparelho</button>
+  </div>
+
+  <div class="help-box" style="margin-top:20px;">
+    <strong>Precisa de ajuda?</strong>
+    Fale com um adulto de confiança ou com a coordenação: use a aba <a href="relato.html">Relato</a>. Em perigo imediato, procure um adulto agora ou ligue 190.
+  </div>
+
+</main>
+
+<script>
+EduSense.ready(() => {
+  const E = EduSense, $ = id => document.getElementById(id), u = E.Auth.current();
+
+  // ---- aparência ----
+  function pintarTema() {
+    const claro = E.temaAtual() === 'light';
+    $('temaAtual').textContent = claro ? 'claro' : 'escuro';
+    $('btnTema').textContent = claro ? '🌙 Modo escuro' : '☀️ Modo claro';   // o botão mostra o modo para o qual vai mudar
+  }
+  $('btnTema').addEventListener('click', () => { E.alternarTema(); pintarTema(); });
+  pintarTema();
+
+  // ---- conta ----
+  const escola = E.Escolas.atual();
+  $('conta').textContent = [u.nome, u.email, escola ? escola.nome : '', u.turma ? 'Turma ' + E.nomeTurma(u.turma) : ''].filter(Boolean).join(' · ');
+  $('btnSairConta').addEventListener('click', E.Auth.logout);
+
+  // ---- dados locais (somente os do próprio aluno; nunca a conta nem os dados da escola) ----
+  // identifica "meu" item: por e-mail quando os dois têm e-mail, senão pelo nome (relatos anônimos têm nome "Anônimo" e nunca batem)
+  const meu = x => (u.email && x.email) ? E.lower(x.email) === E.lower(u.email) : E.lower(x.nome) === E.lower(u.nome);
+  const meusCheckins = () => E.getCheckins().filter(meu);
+  const meusRelatos = () => E.getRelatos().filter(r => !r.anonimo && meu(r));
+  function contar() { $('qCheckins').textContent = meusCheckins().length; $('qRelatos').textContent = meusRelatos().length; }
+  contar();
+
+  $('btnLimpar').addEventListener('click', async () => {
+    const nc = meusCheckins().length, nr = meusRelatos().length;
+    const msg = 'Vamos apagar deste aparelho ' + nc + ' check-in(s), ' + nr + ' relato(s) identificado(s) seu(s), o histórico de humor e os avisos do assistente Edu. Sua conta, seu acesso e tudo o que já foi enviado ao servidor da escola serão mantidos. Relatos anônimos não podem ser reconhecidos e permanecem. Esta ação não pode ser desfeita.';
+    if (!await E.confirmar(msg, { titulo: 'Apagar dados deste aparelho?', ok: 'Apagar', perigo: true })) return;
+    E.Store.set('checkins', E.getCheckins().filter(c => !meu(c)));
+    E.saveRelatos(E.getRelatos().filter(r => r.anonimo || !meu(r)));
+    ['ultimoHumor', 'historicoHumor'].forEach(E.Store.del);
+    ['eduTipVisto', 'eduCuidado'].forEach(k => { try { sessionStorage.removeItem(k); } catch (e) {} });
+    contar();
+    E.toast('Dados deste aparelho apagados.', 'info');
+  });
+});
+</script>
+</body>
+</html>
