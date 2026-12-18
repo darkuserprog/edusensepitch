@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="EduSense — prevenção inteligente de agressões, humilhações e exclusão e promoção do bem-estar nas escolas.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logoedu-icon.png">
+<link rel="apple-touch-icon" href="logoedu-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduSense">
+<meta property="og:title" content="EduSense — Prevenção inteligente de agressões e exclusão nas escolas">
+<meta property="og:description" content="Check-ins diários, relatos seguros e alertas para a coordenação agir cedo contra agressões, humilhações, exclusão, isolamento e sofrimento emocional.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<title>Redefinir senha — EduSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</head>
+<body data-role="public">
+
+<div class="setup-wrap">
+  <div class="setup-card">
+    <span class="logo-chip" style="--logo-h:44px"><img class="logo-img" src="logoedu.png" alt="EduSense" onerror="this.parentNode.classList.add('logo-fallback');this.parentNode.textContent='EduSense'"></span>
+
+    <h1>Redefinir senha</h1>
+    <p class="tip" id="sub" style="margin-bottom:22px;">Estamos verificando o seu link...</p>
+
+    <div class="form-error" id="erro" role="alert" style="text-align:left;"></div>
+
+    <form id="form" class="hidden" novalidate>
+      <div class="field">
+        <label class="label" for="nova">Nova senha</label>
+        <input class="input" id="nova" type="password" autocomplete="new-password" minlength="6">
+        <div class="hint">Use pelo menos 8 caracteres, misturando letras e números.</div>
+      </div>
+      <div class="field">
+        <label class="label" for="conf">Repita a nova senha</label>
+        <input class="input" id="conf" type="password" autocomplete="new-password">
+      </div>
+      <button class="btn btn-primary btn-block" id="btnSalvar" type="submit">Salvar nova senha</button>
+    </form>
+
+    <div id="invalido" class="hidden">
+      <p class="tip">O link expirou, já foi usado ou foi aberto em outro navegador. Peça um novo link na tela de entrada e abra-o <strong>no mesmo aparelho e navegador</strong> em que fez o pedido.</p>
+      <a class="btn btn-primary btn-block" href="login.html" style="margin-top:14px;">Ir para a tela de entrada</a>
+    </div>
+  </div>
+</div>
+
+<script>
+EduSense.ready(async () => {
+  const E = EduSense, $ = id => document.getElementById(id);
+  const erro = msg => { const e = $('erro'); e.textContent = msg; e.style.display = 'block'; };
+
+  // esta página só serve para quem chegou pelo link do e-mail (o Supabase abre uma sessão temporária de recuperação)
+  let sessao = false;
+  try { const r = window.sb ? await window.sb.auth.getSession() : null; sessao = !!(r && r.data && r.data.session); } catch (e) {}
+  if (!sessao && window.sb) {   // o evento de recuperação pode chegar um instante depois
+    await new Promise(ok => { let feito = false; const fim = v => { if (!feito) { feito = true; ok(v); } };
+      try { window.sb.auth.onAuthStateChange((ev, s) => { if (s) fim(true); }); } catch (e) {}
+      setTimeout(() => fim(false), 3500); }).then(v => { sessao = v; });
+  }
+  if (!sessao) { $('sub').textContent = 'Não foi possível validar o link.'; $('invalido').classList.remove('hidden'); return; }
+
+  $('sub').textContent = 'Escolha uma nova senha para a sua conta.';
+  $('form').classList.remove('hidden');
+  $('nova').focus();
+
+  $('form').addEventListener('submit', async ev => {
+    ev.preventDefault(); $('erro').style.display = 'none';
+    const nova = $('nova').value;
+    if (nova.length < 6) return erro('A senha precisa ter pelo menos 6 caracteres.');
+    if (nova !== $('conf').value) return erro('As senhas não conferem.');
+    const b = $('btnSalvar'); b.disabled = true; b.classList.add('loading');
+    const r = await E.Auth.atualizarSenha(nova);
+    b.disabled = false; b.classList.remove('loading');
+    if (!r.ok) return erro(r.erro || 'Não foi possível salvar agora. Tente novamente.');
+    $('form').classList.add('hidden'); $('sub').textContent = 'Senha atualizada! Levando você para a tela de entrada...';
+    E.toast('Senha atualizada. Entre com a nova senha.');
+    setTimeout(() => E.Auth.logout(), 1600);   // encerra a sessão temporária e limpa o aparelho
+  });
+});
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
    • Store (t:<escolaId>:<chave>)  -> tabelas com coluna school_id + Row Level Security
        turmaAlunos_*  -> students | checkins -> checkins | relatos -> reports | avaliacoes -> assessments
        escolaConfig   -> school_settings    | alertasVistos -> alert_seen
-   • Escolas / Admin               -> tabela `schools` (nome, plano, ativa, codigo_coord, codigo_aluno);
+   • Escolas                      -> tabela `schools` + `school_codes` (criadas só no servidor: função criar_escola);
                                       criar escola = Edge Function com service role (a senha mestra sai do front-end)
    • Auth                          -> Supabase Auth (e-mail + senha) + tabela `profiles` (user_id, school_id, role, turma)
    • EduSenseAI.chamarLLM          -> Edge Function (a chave do LLM fica só no servidor)
@@ -28,7 +28,6 @@ const CFG = {
   // Pedidos de demonstração chegam neste e-mail via FormSubmit (serviço gratuito). Na primeira vez, o FormSubmit
   // envia um e-mail de ativação para o endereço acima: clique no link uma única vez.
   formEndpoint: 'https://formsubmit.co/ajax/contatoedusense@gmail.com',
-  adminSenha: 'ADMIN-EDUSENSE',           // senha do painel "Ativar nova escola" (só protótipo: trocar por servidor na Fase 2)
   aiEndpoint: '',                         // Fase 2: URL da Edge Function do Supabase que chama o LLM (sem chave no front-end)
   series: ['6', '7', '8', '9'],
   letras: ['A', 'B', 'C', 'D'],
@@ -69,7 +68,8 @@ function iniciarSupabase() {
     if (w.sb && typeof w.sb.from === 'function') return w.sb;                       // já criado (evita duplicar)
     const lib = w.supabase;
     if (!lib || typeof lib.createClient !== 'function') { console.warn('[EduSense] SDK do Supabase não carregado; seguindo em modo local.'); return null; }
-    return lib.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+    // sessão: o SDK guarda o token em localStorage (chave edusense-auth) e renova sozinho; PKCE = fluxo recomendado para e-mails de confirmação/recuperação
+    return lib.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'edusense-auth' } });
   } catch (e) { console.warn('[EduSense] Falha ao iniciar o Supabase; seguindo em modo local.', e); return null; }
 }
 w.sb = iniciarSupabase();
@@ -77,14 +77,20 @@ w.sb = iniciarSupabase();
 /* ---------- storage ---------- */
 /* Multi-tenancy no localStorage: dados da escola ficam em "t:<escolaId>:<chave>".
    Fase 2: cada chave vira uma tabela do Supabase com a coluna school_id (e RLS por escola). */
-const TENANT_KEYS = ['checkins', 'relatos', 'avaliacoes', 'ultimaAvaliacao', 'escolaConfig', 'alertasVistos', 'ultimoHumor', 'historicoHumor'];
+const TENANT_KEYS = ['checkins', 'relatos', 'avaliacoes', 'ultimaAvaliacao', 'escolaConfig', 'alertasVistos', 'ultimoHumor', 'historicoHumor', 'agg', 'outbox'];
 const isTenantKey = k => TENANT_KEYS.indexOf(k) !== -1 || String(k).indexOf('turmaAlunos_') === 0;
 const tenantId = () => { try { return localStorage.getItem('escolaId') || ''; } catch (e) { return ''; } };
 const tkey = (k, id) => { id = id === undefined ? tenantId() : id; return (id && isTenantKey(k)) ? 't:' + id + ':' + k : k; };
 // SUPABASE: cada get/set abaixo vira select/upsert na tabela correspondente, sempre filtrando por school_id (RLS garante o isolamento).
 const Store = {
   get(k, d) { try { const v = localStorage.getItem(tkey(k)); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(tkey(k), JSON.stringify(v)); return true; } catch (e) { return false; } },
+  set(k, v) {
+    let antes, obs = false;
+    try { obs = isTenantKey(k) && Remoto.observa(k); if (obs) antes = JSON.parse(localStorage.getItem(tkey(k)) || 'null'); } catch (e) { obs = false; }
+    try { localStorage.setItem(tkey(k), JSON.stringify(v)); } catch (e) { return false; }
+    if (obs) { try { Remoto.difundir(k, antes, v); } catch (e) { console.warn('[EduSense] sync:', e); } }   // modo remoto: devolve a mudança ao servidor
+    return true;
+  },
   str(k) { try { return localStorage.getItem(tkey(k)); } catch (e) { return null; } },
   setStr(k, v) { try { localStorage.setItem(tkey(k), v); } catch (e) {} },
   del(k) { try { localStorage.removeItem(tkey(k)); } catch (e) {} },
@@ -103,7 +109,8 @@ const Store = {
 
 /* ---------- utilidades ---------- */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const uid = () => (w.crypto && typeof w.crypto.randomUUID === 'function') ? w.crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim());
 const agora = () => new Date().toLocaleString('pt-BR');
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
@@ -197,42 +204,20 @@ const Escolas = {
   porCodigoAluno(c) { c = String(c || '').trim().toUpperCase(); return c ? (Escolas.listar().find(e => e.codigoAluno === c) || null) : null; },
   limite(e) { const p = CFG.planos[(e || {}).plano]; return p ? p.limite : CFG.planos.pequeno.limite; },
   contarAlunos(id) { let n = 0; todasTurmasPossiveis().forEach(k => { n += (Store.getDe(id, 'turmaAlunos_' + k, []) || []).length; }); return n; },
-  turmasDe(id) {   // turmas que a escola atende (6º–9º; Ensino Médio se ativado ou se já tiver alunos)
-    const cfg = Store.getDe(id, 'escolaConfig', {}) || {};
+  turmasPara(temEM) {   // 6º–9º ano; Ensino Médio quando a escola atende
     const base = [], em = [];
-    CFG.series.forEach(s => CFG.letras.forEach(l => base.push(s + l)));
-    CFG.serieEM.forEach(s => CFG.letrasEM.forEach(l => em.push(s + 'EM' + l)));
-    const temEM = !!cfg.ensinoMedio || em.some(k => (Store.getDe(id, 'turmaAlunos_' + k, []) || []).length > 0);
+    CFG.series.forEach(sr => CFG.letras.forEach(l => base.push(sr + l)));
+    CFG.serieEM.forEach(sr => CFG.letrasEM.forEach(l => em.push(sr + 'EM' + l)));
     return temEM ? base.concat(em) : base;
   },
-  criar(nome, plano) {   // SUPABASE: insert em `schools` via Edge Function protegida (gera os códigos no servidor)
-    nome = String(nome || '').trim();
-    if (nome.length < 3) throw new Error('Informe o nome da escola.');
-    if (!CFG.planos[plano]) throw new Error('Plano inválido.');
-    const l = Escolas.listar();
-    let n; do { n = String(Math.floor(1000 + Math.random() * 9000)); } while (l.some(e => e.codigoCoord === 'COORD-' + n));
-    const e = { id: 'esc_' + uid(), nome, plano, ativa: true, codigoCoord: 'COORD-' + n, codigoProf: 'PROF-' + n, codigoAluno: 'EDU-' + n, criadaEm: agora() };
-    l.push(e); Store.set('escolas', l);
-    return e;
-  },
-  setAtiva(id, v) {
-    const l = Escolas.listar(); const e = l.find(x => x.id === id); if (!e) return false;
-    e.ativa = !!v; Store.set('escolas', l); return true;
+  turmasDe(id) {   // turmas que a escola atende (Ensino Médio se ativado ou se já tiver alunos)
+    const cfg = Store.getDe(id, 'escolaConfig', {}) || {};
+    const temEM = !!cfg.ensinoMedio || Escolas.turmasPara(true).filter(k => /EM/.test(k)).some(k => (Store.getDe(id, 'turmaAlunos_' + k, []) || []).length > 0);
+    return Escolas.turmasPara(temEM);
   }
 };
-
-/* painel do fundador: gera licença (códigos) depois que a escola pagar.
-   ATENÇÃO: a senha mestra abaixo fica visível no código do site. Serve só para o protótipo;
-   na Fase 2 a criação de escolas passa a ser uma função protegida no servidor (Supabase). */
-// SUPABASE: substituir por login de administrador (role 'owner') e chamadas à Edge Function; nada de senha no código.
-const Admin = {
-  _ok: false,
-  entrar(senha) { Admin._ok = String(senha || '').trim() === CFG.adminSenha; return Admin._ok; },
-  autenticado() { return Admin._ok; },
-  criarEscola(nome, plano) { if (!Admin._ok) throw new Error('Acesso restrito.'); return Escolas.criar(nome, plano); },
-  listar() { return Admin._ok ? Escolas.listar().map(e => Object.assign({}, e, { alunos: Escolas.contarAlunos(e.id) })) : []; },
-  setAtiva(id, v) { if (!Admin._ok) throw new Error('Acesso restrito.'); return Escolas.setAtiva(id, v); }
-};
+// A criação de escolas e a ativação/bloqueio de assinatura acontecem SÓ no servidor (função SQL public.criar_escola, executada no painel do Supabase).
+// Não existe mais senha de administrador no front-end.
 
 /* ---------- turmas ---------- */
 const configEscola = () => Store.get('escolaConfig', {}) || {};
@@ -367,28 +352,35 @@ function statusAposRelato(u, relato) {
    Nunca devolve nome de aluno, e-mail, texto de relato nem pedido de conversa: esses dados são exclusivos da coordenação.
    SUPABASE: na Fase 2 isto vira uma VIEW/RPC (ex.: `vw_clima_professor`) e o papel 'professor' não recebe SELECT em `reports`/`checkins`. */
 const VisaoProfessor = {
+  _remoto() { const u = Auth.current(); return !!(Remoto.ativo() && u && u.tipo === 'professor'); },
   ocorrencias(dias) {
     const dentro = x => { const d = diasAtras(x); return d !== null && d <= dias; };
-    const itens = [];
-    getRelatos().forEach(r => { if (dentro(r.dataHora)) itens.push({ local: r.local || 'Local não informado', tipo: tipoAtual(r.tipo) || 'Outro', sala: r.sala || '' }); });
-    getCheckins().forEach(c => { if (ocorrenciaCheckin(c) && dentro(c.dataHora)) itens.push({ local: c.local || 'Local não informado', tipo: tipoAtual(c.tipo) || 'Outro', sala: c.sala || '' }); });
-    const loc = {}, tip = {}, sal = {};
+    let itens = [];
+    if (VisaoProfessor._remoto()) {   // agregados calculados no servidor (RPC ocorrencias_agregadas): o professor nem recebe os relatos
+      const linhas = (Store.get('agg', {}) || {})['o' + dias] || [];
+      itens = linhas.map(l => ({ local: l.local || 'Local não informado', tipo: tipoAtual(l.tipo) || 'Outro', sala: l.sala || '', qtd: Number(l.qtd) || 0 }));
+    } else {
+      getRelatos().forEach(r => { if (dentro(r.dataHora)) itens.push({ local: r.local || 'Local não informado', tipo: tipoAtual(r.tipo) || 'Outro', sala: r.sala || '', qtd: 1 }); });
+      getCheckins().forEach(c => { if (ocorrenciaCheckin(c) && dentro(c.dataHora)) itens.push({ local: c.local || 'Local não informado', tipo: tipoAtual(c.tipo) || 'Outro', sala: c.sala || '', qtd: 1 }); });
+    }
+    const loc = {}, tip = {}, sal = {}; let total = 0;
     itens.forEach(i => {
+      total += i.qtd;
       const l = loc[i.local] = loc[i.local] || { local: i.local, qtd: 0, tipos: {} };
-      l.qtd++; l.tipos[i.tipo] = (l.tipos[i.tipo] || 0) + 1;
-      tip[i.tipo] = (tip[i.tipo] || 0) + 1;
-      if (i.sala) sal[i.sala] = (sal[i.sala] || 0) + 1;
+      l.qtd += i.qtd; l.tipos[i.tipo] = (l.tipos[i.tipo] || 0) + i.qtd;
+      tip[i.tipo] = (tip[i.tipo] || 0) + i.qtd;
+      if (i.sala) sal[i.sala] = (sal[i.sala] || 0) + i.qtd;
     });
     const ord = o => Object.keys(o).map(k => [k, o[k]]).sort((a, b) => b[1] - a[1]);
-    return {
-      total: itens.length,
-      porLocal: Object.keys(loc).map(k => ({ local: k, qtd: loc[k].qtd, tipos: ord(loc[k].tipos) })).sort((a, b) => b.qtd - a.qtd),
-      porTipo: ord(tip),
-      porSala: ord(sal)
-    };
+    return { total, porLocal: Object.keys(loc).map(k => ({ local: k, qtd: loc[k].qtd, tipos: ord(loc[k].tipos) })).sort((a, b) => b.qtd - a.qtd), porTipo: ord(tip), porSala: ord(sal) };
   },
   // humor médio por turma; só aparece com pelo menos `minimo` alunos diferentes (evita expor um aluno isolado)
   clima(dias, minimo) {
+    minimo = Math.max(3, minimo || 3);
+    if (VisaoProfessor._remoto()) {
+      const linhas = (Store.get('agg', {}) || {})['c' + dias] || [];
+      return linhas.map(l => ({ turma: l.turma, pessoas: Number(l.pessoas) || 0, media: l.media == null ? null : Number(l.media), ok: l.media != null && Number(l.pessoas) >= minimo }));
+    }
     const dentro = x => { const d = diasAtras(x); return d !== null && d <= dias; };
     const alunos = todosAlunos();
     const turmaDe = c => { const a = alunos.find(x => (c.email && x.email && lower(x.email) === lower(c.email)) || lower(x.nome) === lower(c.nome)); return a ? a.turma : ''; };
@@ -400,7 +392,7 @@ const VisaoProfessor = {
     });
     return turmaKeys().filter(k => por[k]).map(k => {
       const pessoas = Object.keys(por[k].pessoas).length;
-      return { turma: k, pessoas, media: Math.round(por[k].soma / por[k].n), ok: pessoas >= (minimo || 3) };
+      return { turma: k, pessoas, media: Math.round(por[k].soma / por[k].n), ok: pessoas >= minimo };
     });
   }
 };
@@ -661,7 +653,352 @@ const EduSenseAI = {
 };
 const gerarResumoIA = () => EduSenseAI.gerarResumo();
 
-/* ---------- autenticação (client-side; trocar por Supabase Auth na Fase 2) ---------- */
+/* =====================================================================
+   SUPABASE — sincronização ponta a ponta
+   Arquitetura: o site continua lendo/escrevendo no cache local (Store), então as telas não mudam.
+   Com sessão Supabase ativa ("modo remoto"):
+     • login/cadastro/logout/recuperação de senha = Supabase Auth;
+     • ao abrir cada página, o cache é preenchido com o que o RLS deixa o usuário ver (hidratar);
+     • toda gravação no cache vira uma operação no servidor (difundir → executar);
+     • sem rede, a operação vai para a fila `outbox` e é reenviada depois;
+     • no logout o cache da escola é apagado deste aparelho.
+   Sem Supabase (SDK bloqueado) ou na escola "demo", tudo segue 100% local como antes.
+   Segurança real = RLS no banco (supabase/schema.sql). O que o front-end esconde é só interface.
+   ===================================================================== */
+const ehUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
+const fmtData = iso => { try { return new Date(iso).toLocaleString('pt-BR'); } catch (e) { return ''; } };
+const comTimeout = (p, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), ms); Promise.resolve(p).then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); }); });
+const urlDaPagina = nome => { try { return new URL(nome, w.location.href).href; } catch (e) { return nome; } };
+
+function limparSessaoLocal(purgar) {
+  const id = tenantId();
+  if (purgar && id && id !== 'demo') {
+    try { Object.keys(localStorage).filter(k => k.indexOf('t:' + id + ':') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    try { const l = Escolas.listar().filter(e => e.id !== id); localStorage.setItem('escolas', JSON.stringify(l)); } catch (e) {}
+  }
+  ['usuarioLogado', 'tipoUsuario', 'usuarioEmail', 'turmaAluno', 'escolaId', 'modoRemoto'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  try { sessionStorage.removeItem('edusenseHid'); sessionStorage.removeItem('edusensePerfil'); } catch (e) {}
+}
+
+const Remoto = {
+  _pend: [], _hid: false, _avisou: 0, _recusou: false,
+  // quais chaves do cache cada perfil tem permissão (RLS) de gravar no servidor
+  SYNC: { aluno: ['checkins', 'relatos'], professor: ['avaliacoes'], coordenador: ['relatos', 'avaliacoes', 'escolaConfig', 'alertasVistos', 'turmaAlunos_'] },
+
+  ativo() { return !!(w.sb && Store.str('modoRemoto') === '1' && tenantId() && tenantId() !== 'demo'); },
+  papel() { const u = Auth.current(); return u ? u.tipo : ''; },
+  observa(k) {
+    if (this._hid || !this.ativo()) return false;
+    return (this.SYNC[this.papel()] || []).some(x => x.slice(-1) === '_' ? String(k).indexOf(x) === 0 : x === k);
+  },
+
+  /* ---- gravações: diferença entre o cache antes/depois -> operações no servidor ---- */
+  difundir(k, antes, depois) {
+    const p = this.papel(), esc_ = tenantId();
+    const A = Array.isArray(antes) ? antes : [], D = Array.isArray(depois) ? depois : [];
+    const idsA = {}, idsD = {}; A.forEach(x => { if (x && x.id) idsA[x.id] = x; }); D.forEach(x => { if (x && x.id) idsD[x.id] = x; });
+    const novos = D.filter(x => x && x.id && !idsA[x.id]);
+
+    if (k === 'checkins') {   // user_id, school_id, nome e e-mail são definidos pelo servidor (trigger), nunca pelo navegador
+      novos.forEach(c => this.op({ t: 'insert', tab: 'checkins', row: { id: c.id, humor: c.humor, seguro: c.seguro, conversar: c.conversar, observacoes: c.observacoes || '', local: c.local || null, sala: c.sala || null, tipo: c.tipo || null, ocorrencia: c.ocorrencia || null } }));
+    } else if (k === 'relatos') {
+      if (p === 'aluno') {
+        novos.forEach(r => this.op(r.anonimo
+          ? { t: 'insert', tab: 'relatos_anonimos', row: { id: r.id, tipo: r.tipo, local: r.local } }   // anônimo: SÓ tipo e local (sem usuário, nome, e-mail ou texto)
+          : { t: 'insert', tab: 'relatos', row: { id: r.id, tipo: r.tipo, local: r.local, sala: r.sala || null, descricao: r.descricao || '', conversar: !!r.conversar, email: r.email || null } }));
+      } else {
+        D.forEach(r => { const a = idsA[r.id]; if (a && a.status !== r.status) this.op({ t: 'update', tab: r.anonimo ? 'relatos_anonimos' : 'relatos', patch: { status: r.status }, filtro: { id: r.id } }); });
+        A.forEach(r => { if (r && r.id && !idsD[r.id]) this.op({ t: 'delete', tab: r.anonimo ? 'relatos_anonimos' : 'relatos', filtro: { id: r.id } }); });
+      }
+    } else if (k === 'avaliacoes') {
+      novos.forEach(a => this.op({ t: 'insert', tab: 'assessments', row: { id: a.id, aluno_nome: a.aluno, turma: a.turma || null, aluno_email: a.email || null, participacao: a.participacao, interacao: a.interacao, mudanca: a.mudanca, obs: a.obs || null } }));
+    } else if (k === 'escolaConfig') {
+      const c = (depois && typeof depois === 'object') ? depois : {};
+      this.op({ t: 'upsert', tab: 'school_settings', onConflict: 'school_id', row: { school_id: esc_, nome: c.nome || null, cidade: c.cidade || null, ensino_medio: !!c.ensinoMedio, locais_custom: Array.isArray(c.locaisCustom) ? c.locaisCustom : null, updated_at: new Date().toISOString() } });
+      this.op({ t: 'upsert', tab: 'school_notifications', onConflict: 'school_id', row: { school_id: esc_, email_alertas: c.emailAlertas || null, notificar: !!c.notificar } });
+    } else if (k === 'alertasVistos') {
+      D.filter(id => typeof id === 'string' && A.indexOf(id) === -1).forEach(id => this.op({ t: 'upsert', tab: 'alert_seen', onConflict: 'school_id,alert_id', ignorar: true, row: { school_id: esc_, alert_id: id } }));
+    } else if (String(k).indexOf('turmaAlunos_') === 0) {
+      const turma = String(k).slice('turmaAlunos_'.length);
+      const chave = a => a.id || ('n:' + lower(a.nome));
+      const mA = {}, mD = {}; A.forEach(a => { if (a) mA[chave(a)] = a; }); D.forEach(a => { if (a) mD[chave(a)] = a; });
+      const filtroDe = a => a.id ? { id: a.id } : { school_id: esc_, turma, nome: a.nome };
+      D.forEach(a => {
+        const o = mA[chave(a)];
+        if (!o) this.op({ t: 'insert', tab: 'students', row: { id: a.id || uid(), school_id: esc_, turma, nome: a.nome, email: a.email || null, status: a.status || 'bem' } });
+        else if (o.status !== a.status || (o.email || '') !== (a.email || '')) this.op({ t: 'update', tab: 'students', patch: { status: a.status || 'bem', email: a.email || null }, filtro: filtroDe(a) });
+      });
+      A.forEach(a => { if (a && !mD[chave(a)]) this.op({ t: 'delete', tab: 'students', filtro: filtroDe(a) }); });
+    }
+  },
+
+  op(o) {
+    if (o.row && o.row.id && !ehUuid(o.row.id)) return null;   // dado antigo (id não-UUID): só existe no aparelho
+    const p = this.executar(o); this._pend.push(p);
+    const tirar = () => { this._pend = this._pend.filter(x => x !== p); };
+    p.then(tirar, tirar);
+    return p;
+  },
+  async aplicar(o) {
+    const sb = w.sb; if (!sb) throw new Error('offline');
+    let q;
+    if (o.t === 'insert') q = sb.from(o.tab).insert(o.row);
+    else if (o.t === 'upsert') q = sb.from(o.tab).upsert(o.row, { onConflict: o.onConflict, ignoreDuplicates: !!o.ignorar });
+    else if (o.t === 'update') q = sb.from(o.tab).update(o.patch).match(o.filtro);
+    else if (o.t === 'delete') q = sb.from(o.tab).delete().match(o.filtro);
+    else return;
+    const r = await q;
+    if (r && r.error) { if (o.t === 'insert' && String(r.error.code) === '23505') return; throw r.error; }   // já existe = já foi enviado
+  },
+  // erro "permanente" = o servidor entendeu e recusou (RLS, regra, dado inválido): não adianta repetir
+  permanente(e) {
+    const m = String((e && (e.message || '')) || '') + ' ' + String((e && e.code) || '');
+    if (/fetch|network|load failed|timeout|offline|abort/i.test(m)) return false;
+    if (/PGRST30[13]|JWT expired/i.test(m)) return false;      // token vencido: o SDK renova e a fila tenta de novo
+    return !!(e && e.code) || /row-level|permission|violates|exception/i.test(m);
+  },
+  traduzir(e) {
+    const m = String((e && e.message) || '');
+    if (/limite_plano/.test(m)) return 'A escola atingiu o limite de alunos do plano.';
+    if (/descricao_curta/.test(m)) return 'A descrição do relato é curta demais.';
+    if (/row-level|permission/i.test(m)) return 'Você não tem permissão para salvar esta alteração.';
+    return 'O servidor recusou a gravação.';
+  },
+  avisar(msg) { const agora_ = Date.now(); if (agora_ - this._avisou < 8000) return; this._avisou = agora_; try { toast(msg, 'erro'); } catch (e) {} },
+  async executar(o) {
+    try { await this.aplicar(o); return { ok: true }; }
+    catch (e) {
+      if (this.permanente(e)) { this._recusou = true; console.warn('[EduSense] gravação recusada:', o.tab, e && (e.message || e.code)); this.avisar(this.traduzir(e)); return { ok: false, permanente: true }; }
+      this.guardar(o); return { ok: false, offline: true };
+    }
+  },
+  guardar(o) {
+    o.tent = (o.tent || 0) + 1; if (o.tent > 6) { console.warn('[EduSense] operação descartada após várias tentativas:', o.tab); return; }
+    const l = Store.get('outbox', []); l.push(o); Store.set('outbox', l);
+  },
+  async reenviar() {
+    if (!this.ativo()) return;
+    const l = Store.get('outbox', []); if (!Array.isArray(l) || !l.length) return;
+    Store.set('outbox', []);
+    for (const o of l) await this.executar(o);
+  },
+  // as páginas chamam isto depois de gravar para saber se o servidor aceitou (ou se ficou na fila)
+  async concluir() {
+    await Promise.all(this._pend.slice());
+    const r = { ok: !this._recusou && Store.get('outbox', []).length === 0, pendentes: Store.get('outbox', []).length, recusado: this._recusou };
+    this._recusou = false; return r;
+  },
+
+  /* ---- leitura: servidor -> cache local (o RLS decide o que cada perfil recebe) ---- */
+  async hidratar(forcar) {
+    if (!this.ativo()) return false;
+    try { if (!forcar && Date.now() - Number(sessionStorage.getItem('edusenseHid') || 0) < 15000) return true; } catch (e) {}
+    await this.reenviar();
+    const sb = w.sb, id = tenantId(), papel = this.papel();
+    const pegar = async q => { const r = await q; if (r.error) throw r.error; return r.data || []; };
+    const paginar = async montar => { let tudo = [], de = 0; for (let i = 0; i < 10; i++) { const d = await pegar(montar().range(de, de + 999)); tudo = tudo.concat(d); if (d.length < 1000) break; de += 1000; } return tudo; };
+    const ordenar = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
+    try {
+      const cfgR = await sb.from('school_settings').select('*').eq('school_id', id).maybeSingle();
+      if (cfgR.error) throw cfgR.error;
+      let notif = null;
+      if (papel === 'coordenador') { const n = await sb.from('school_notifications').select('*').eq('school_id', id).maybeSingle(); if (n.error) throw n.error; notif = n.data; }
+      const c = cfgR.data || {};
+      const config = { nome: c.nome || '', cidade: c.cidade || '', ensinoMedio: !!c.ensino_medio, locaisCustom: Array.isArray(c.locais_custom) ? c.locais_custom : undefined };
+      if (config.locaisCustom === undefined) delete config.locaisCustom;
+      if (notif) { config.emailAlertas = notif.email_alertas || ''; config.notificar = !!notif.notificar; }
+
+      const ckL = r => ({ id: r.id, nome: r.nome || '', email: r.email || '', dataHora: fmtData(r.created_at), humor: r.humor, seguro: r.seguro, conversar: r.conversar, observacoes: r.observacoes || '', local: r.local || '', sala: r.sala || '', tipo: r.tipo || '', ocorrencia: r.ocorrencia || '' });
+      const rlL = r => ({ id: r.id, nome: r.nome || '', email: r.email || '', anonimo: false, conversar: !!r.conversar, tipo: r.tipo, local: r.local, sala: r.sala || '', descricao: r.descricao || '', texto: r.descricao || '', semDetalhes: false, dataHora: fmtData(r.created_at), status: r.status || 'Novo' });
+      const raL = r => ({ id: r.id, nome: 'Anônimo', email: '', anonimo: true, conversar: false, tipo: r.tipo, local: r.local, sala: '', descricao: '', texto: '', semDetalhes: true, dataHora: fmtData(r.created_at), status: r.status || 'Novo' });
+      const avL = r => ({ id: r.id, aluno: r.aluno_nome, turma: r.turma || '', email: r.aluno_email || '', participacao: r.participacao, interacao: r.interacao, mudanca: r.mudanca, obs: r.obs || '', dataHora: fmtData(r.created_at), autor: r.autor || '' });
+      const alunosL = rows => { const por = {}; rows.forEach(r => { (por[r.turma] = por[r.turma] || []).push({ id: r.id, nome: r.nome, email: r.email || '', status: r.status || 'bem' }); }); return por; };
+
+      const dados = { config };
+      if (papel === 'aluno') {
+        const [ck, rl] = await Promise.all([paginar(() => sb.from('checkins').select('*').order('created_at', { ascending: true })), paginar(() => sb.from('relatos').select('*').order('created_at', { ascending: true }))]);
+        dados.checkins = ck.map(ckL); dados.relatos = rl.map(rlL);
+      } else if (papel === 'coordenador') {
+        const [ck, rl, ra, av, al, vi] = await Promise.all([
+          paginar(() => sb.from('checkins').select('*').order('created_at', { ascending: true })),
+          paginar(() => sb.from('relatos').select('*').order('created_at', { ascending: true })),
+          paginar(() => sb.from('relatos_anonimos').select('*').order('created_at', { ascending: true })),
+          paginar(() => sb.from('assessments').select('*').order('created_at', { ascending: true })),
+          paginar(() => sb.from('students').select('*').order('nome', { ascending: true })),
+          pegar(sb.from('alert_seen').select('alert_id'))
+        ]);
+        dados.checkins = ck.map(ckL);
+        dados.relatos = rl.map(r => Object.assign(rlL(r), { _c: r.created_at })).concat(ra.map(r => Object.assign(raL(r), { _c: r.created_at }))).sort((a, b) => (a._c < b._c ? -1 : a._c > b._c ? 1 : 0)).map(r => { delete r._c; return r; });
+        dados.avaliacoes = av.map(avL); dados.alunos = alunosL(al); dados.vistos = vi.map(r => r.alert_id);
+      } else if (papel === 'professor') {
+        const [av, al] = await Promise.all([paginar(() => sb.from('assessments').select('*').order('created_at', { ascending: true })), paginar(() => sb.from('vw_alunos_prof').select('*').order('nome', { ascending: true }))]);
+        dados.avaliacoes = av.map(avL); dados.alunos = alunosL(al.map(r => Object.assign({}, r, { email: '', status: 'bem' })));
+        const agg = {};
+        for (const d of [7, 30]) {
+          const [o, cl] = await Promise.all([sb.rpc('ocorrencias_agregadas', { p_dias: d }), sb.rpc('clima_turmas', { p_dias: d, p_minimo: 3 })]);
+          if (o.error) throw o.error; if (cl.error) throw cl.error;
+          agg['o' + d] = o.data || []; agg['c' + d] = cl.data || [];
+        }
+        dados.agg = agg;
+      }
+
+      this._hid = true;   // gravar no cache sem devolver ao servidor
+      try {
+        Store.set('escolaConfig', dados.config);
+        if (dados.checkins) Store.set('checkins', dados.checkins);
+        if (dados.relatos) Store.set('relatos', dados.relatos);
+        if (dados.avaliacoes) { Store.set('avaliacoes', dados.avaliacoes); Store.del('ultimaAvaliacao'); }
+        if (dados.alunos) todasTurmasPossiveis().forEach(k => Store.set('turmaAlunos_' + k, dados.alunos[k] || []));
+        if (dados.vistos) Store.set('alertasVistos', dados.vistos);
+        if (dados.agg) Store.set('agg', dados.agg);
+      } finally { this._hid = false; }
+      try { sessionStorage.setItem('edusenseHid', String(Date.now())); } catch (e) {}
+      return true;
+    } catch (e) {
+      console.warn('[EduSense] não foi possível atualizar do servidor:', e && (e.message || e));
+      this.avisar('Sem conexão com o servidor agora. Mostrando o que está salvo neste aparelho.');
+      return false;
+    }
+  },
+
+  /* ---- sessão ---- */
+  async buscarPerfil(uid_) {
+    try {
+      const r = await w.sb.from('profiles').select('id,school_id,role,nome,email,turma').eq('id', uid_).maybeSingle();
+      return r.error ? { perfil: null, erro: r.error } : { perfil: r.data, erro: null };
+    } catch (e) { return { perfil: null, erro: e }; }
+  },
+  async carregarEscola(escolaId, papel) {
+    const sb = w.sb;
+    const [s, c] = await Promise.all([
+      sb.from('schools').select('id,name,plan,active').eq('id', escolaId).maybeSingle(),
+      papel === 'coordenador' ? sb.from('school_codes').select('*').eq('school_id', escolaId).maybeSingle() : Promise.resolve({ data: null })
+    ]);
+    if (s.error) throw s.error;
+    if (!s.data) return null;
+    const cod = c.data || {};
+    const e = { id: s.data.id, nome: s.data.name, plano: s.data.plan, ativa: !!s.data.active, demo: false, codigoCoord: cod.code_coord || '', codigoProf: cod.code_prof || '', codigoAluno: cod.code_student || '' };
+    const l = Escolas.listar().filter(x => x.id !== e.id); l.push(e); Store.set('escolas', l);
+    return e;
+  },
+  espelhar(perfil) {   // copia o perfil do servidor para a "sessão local" que as telas usam
+    const ant = Auth.current();
+    if (ant && Store.str('modoRemoto') === '1' && lower(ant.email) !== lower(perfil.email)) limparSessaoLocal(true);   // outra pessoa no mesmo aparelho
+    const u = { nome: perfil.nome, email: perfil.email, tipo: perfil.role, escolaId: perfil.school_id, turma: perfil.turma || '' };
+    Auth.start(u); Store.setStr('modoRemoto', '1');
+    try { sessionStorage.setItem('edusensePerfil', String(Date.now())); } catch (e) {}
+    return u;
+  },
+  async reconciliar() {   // chamado em toda página: mantém a sessão local igual à sessão do Supabase
+    const sb = w.sb; if (!sb || tenantId() === 'demo') return;
+    let r; try { r = await sb.auth.getSession(); } catch (e) { return; }
+    if (r.error) return;                                           // sem rede / erro transitório: mantém o que está salvo
+    const sess = r.data && r.data.session, remoto = Store.str('modoRemoto') === '1';
+    if (!sess) { if (remoto) limparSessaoLocal(true); return; }     // sessão encerrada ou expirada
+    const u = Auth.current(), mesmo = !!(remoto && u && lower(u.email) === lower(sess.user.email || ''));
+    let fresco = false; try { fresco = Date.now() - Number(sessionStorage.getItem('edusensePerfil') || 0) < 600000; } catch (e) {}
+    if (mesmo && fresco && Escolas.get(u.escolaId)) return;
+    const { perfil, erro } = await this.buscarPerfil(sess.user.id);
+    if (!perfil) { if (!erro) { try { await sb.auth.signOut(); } catch (e) {} limparSessaoLocal(true); } return; }
+    let esc_ = null; try { esc_ = await this.carregarEscola(perfil.school_id, perfil.role); } catch (e) { if (mesmo) return; throw e; }
+    if (!esc_ || !esc_.ativa) { try { await sb.auth.signOut(); } catch (e) {} limparSessaoLocal(true); return; }
+    this.espelhar(perfil);
+  },
+
+  /* ---- fluxos de conta (Supabase Auth) ---- */
+  erroAuth(e) {
+    const m = String((e && e.message) || '');
+    if (/invalid login credentials/i.test(m)) return { ok: false, cod: 'cred', erro: 'E-mail ou senha incorretos (confira também se escolheu o perfil certo).' };
+    if (/email not confirmed/i.test(m)) return { ok: false, cod: 'emailNaoConfirmado', erro: 'Confirme o seu e-mail: abra a mensagem que enviamos e clique no link.' };
+    if (/rate limit|too many|over_/i.test(m)) return { ok: false, cod: 'limiteTent', erro: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' };
+    if (/fetch|network|load failed/i.test(m)) return { ok: false, cod: 'rede', erro: 'Sem conexão com o servidor. Verifique a internet e tente de novo.' };
+    return { ok: false, cod: 'erroAuth', erro: 'Não foi possível concluir agora. Tente novamente.' };
+  },
+  async validarCodigo(codigo) {
+    codigo = String(codigo || '').trim().toUpperCase();
+    if (!/^(COORD|PROF|EDU)-[A-Z0-9]{4,12}$/.test(codigo)) return { ok: false, cod: 'codigoFormato', erro: 'Código inválido. Confira com a coordenação da escola.' };
+    let r; try { r = await comTimeout(w.sb.rpc('validar_codigo', { p_codigo: codigo }), 10000); } catch (e) { return { ok: false, cod: 'rede', erro: 'Sem conexão com o servidor. Tente novamente.' }; }
+    if (r.error) return { ok: false, cod: 'rede', erro: 'Não foi possível validar o código agora. Tente novamente.' };
+    const d = r.data || {};
+    if (!d.ok) return d.motivo === 'limite' ? { ok: false, cod: 'limiteTent', erro: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' } : { ok: false, cod: 'codigoInvalido', erro: 'Código inválido. Confira com a coordenação da escola.' };
+    if (!d.ativa) return { ok: false, cod: 'inativa', erro: 'A assinatura desta escola está inativa. Fale com a coordenação ou com a equipe EduSense.' };
+    if (d.papel === 'aluno' && d.lotada) return { ok: false, cod: 'limite', erro: 'A escola atingiu o limite de alunos do plano contratado. Avise a coordenação.' };
+    return { ok: true, papel: d.papel, escola: { nome: d.escola_nome }, turmas: Escolas.turmasPara(!!d.ensino_medio) };
+  },
+  async entrar(email, d) {
+    const sb = w.sb; let r;
+    try { r = await comTimeout(sb.auth.signInWithPassword({ email, password: d.senha }), 15000); } catch (e) { return this.erroAuth(e); }
+    if (r.error) return this.erroAuth(r.error);
+    const { perfil } = await this.buscarPerfil(r.data.user.id);
+    const sair = async (x) => { try { await sb.auth.signOut(); } catch (e) {} return x; };
+    if (!perfil) return sair({ ok: false, cod: 'semPerfil', erro: 'Não encontramos o perfil desta conta. Fale com a coordenação da escola.' });
+    if (perfil.role !== d.tipo) return sair({ ok: false, cod: 'cred', erro: 'E-mail ou senha incorretos (confira também se escolheu o perfil certo).' });
+    let esc_ = null; try { esc_ = await this.carregarEscola(perfil.school_id, perfil.role); } catch (e) { return sair(this.erroAuth(e)); }
+    if (!esc_) return sair({ ok: false, cod: 'semEscola', erro: 'Não encontramos a escola desta conta.' });
+    if (!esc_.ativa) return sair({ ok: false, cod: 'inativa', erro: 'A assinatura desta escola está inativa. Fale com a coordenação ou com a equipe EduSense.' });
+    return { ok: true, user: this.espelhar(perfil) };
+  },
+  async cadastrar(d, nome, email) {
+    const sb = w.sb;
+    if ((d.senha || '').length < 6) return { ok: false, cod: 'senhaCurta', erro: 'A senha precisa ter pelo menos 6 caracteres.' };
+    if (d.senha !== d.confirmar) return { ok: false, cod: 'senhaDif', erro: 'As senhas não conferem.' };
+    if (!d.aceite) return { ok: false, cod: 'aceite', erro: 'Aceite a Política de Privacidade para continuar.' };
+    const v = await this.validarCodigo(d.codigo);
+    if (!v.ok) return v;
+    if (v.papel !== d.tipo) return { ok: false, cod: 'codigoPerfil', erro: 'Este código é de outro perfil. Use o código de ' + (d.tipo === 'aluno' ? 'aluno (EDU-)' : d.tipo === 'professor' ? 'professor (PROF-)' : 'coordenação (COORD-)') + '.' };
+    if (d.tipo === 'aluno' && (!d.turma || v.turmas.indexOf(d.turma) === -1)) return { ok: false, cod: 'turma', erro: 'Selecione a sua turma.' };
+    let r;
+    try {
+      r = await comTimeout(sb.auth.signUp({ email, password: d.senha, options: { emailRedirectTo: urlDaPagina('login.html?confirmado=1'), data: { nome, school_code: String(d.codigo).trim().toUpperCase(), turma: d.tipo === 'aluno' ? d.turma : '' } } }), 20000);
+    } catch (e) { return this.erroAuth(e); }
+    if (r.error) {
+      const m = String(r.error.message || '');
+      if (/already registered|already been registered/i.test(m)) return { ok: false, cod: 'existe', erro: 'Já existe uma conta com este e-mail. Use "Entrar" ou "Esqueci minha senha".' };
+      if (/database error saving/i.test(m)) return { ok: false, cod: 'cadastroRecusado', erro: 'Não foi possível criar a conta. Confira o código, a turma e se já não existe um aluno com este nome na turma.' };
+      if (/password/i.test(m) && /(weak|short|least|character)/i.test(m)) return { ok: false, cod: 'senhaFraca', erro: 'Escolha uma senha mais forte.' };
+      return this.erroAuth(r.error);
+    }
+    const sess = r.data && r.data.session;
+    if (!sess) {   // confirmação de e-mail ligada: a conta só entra depois do clique no link
+      const ident = r.data && r.data.user && r.data.user.identities;
+      if (Array.isArray(ident) && ident.length === 0) return { ok: false, cod: 'existe', erro: 'Já existe uma conta com este e-mail. Use "Entrar" ou "Esqueci minha senha".' };
+      return { ok: true, pendente: true, email };
+    }
+    const { perfil } = await this.buscarPerfil(r.data.user.id);
+    if (!perfil) return { ok: true, pendente: true, email };
+    try { await this.carregarEscola(perfil.school_id, perfil.role); } catch (e) {}
+    return { ok: true, user: this.espelhar(perfil) };
+  },
+  async recuperarSenha(email) {
+    try { const r = await comTimeout(w.sb.auth.resetPasswordForEmail(email, { redirectTo: urlDaPagina('redefinir-senha.html') }), 15000); if (r.error && /rate limit|over_/i.test(r.error.message || '')) return { ok: false, cod: 'limiteTent', erro: 'Muitas tentativas. Aguarde alguns minutos.' }; }
+    catch (e) { return this.erroAuth(e); }
+    return { ok: true };   // resposta sempre igual: não revela se o e-mail existe
+  },
+  async reenviarConfirmacao(email) {
+    try { const r = await comTimeout(w.sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: urlDaPagina('login.html?confirmado=1') } }), 15000); if (r.error) return this.erroAuth(r.error); }
+    catch (e) { return this.erroAuth(e); }
+    return { ok: true };
+  },
+  async atualizarSenha(nova) {
+    if (String(nova || '').length < 6) return { ok: false, cod: 'senhaCurta', erro: 'A senha precisa ter pelo menos 6 caracteres.' };
+    try { const r = await comTimeout(w.sb.auth.updateUser({ password: nova }), 15000); if (r.error) { const m = r.error.message || ''; if (/same|different/i.test(m)) return { ok: false, cod: 'senhaIgual', erro: 'Escolha uma senha diferente da anterior.' }; if (/password/i.test(m)) return { ok: false, cod: 'senhaFraca', erro: 'A senha não atende aos requisitos de segurança. Use mais caracteres, misturando letras e números.' }; return this.erroAuth(r.error); } }
+    catch (e) { return this.erroAuth(e); }
+    return { ok: true };
+  }
+};
+if (w.sb) {
+  try {
+    w.sb.auth.onAuthStateChange(ev => {   // sem await aqui dentro (evita travar o SDK)
+      if (ev === 'SIGNED_OUT' && Store.str('modoRemoto') === '1') {   // saiu em outra aba, ou o token expirou
+        limparSessaoLocal(true);
+        if (typeof PAPEIS !== 'undefined' && PAPEIS[document.body.dataset.role]) w.location.replace('login.html');
+      }
+    });
+    w.addEventListener('online', () => { Remoto.reenviar(); });
+  } catch (e) { console.warn('[EduSense] auth listener:', e); }
+}
+
+/* ---------- autenticação: Supabase Auth (com fallback local para demonstração/offline) ---------- */
 async function hashSenha(s) {
   const txt = 'edusense:' + s;
   try {
@@ -684,7 +1021,24 @@ const Auth = {
     Store.setStr('usuarioLogado', u.nome); Store.setStr('tipoUsuario', u.tipo); Store.setStr('usuarioEmail', u.email || '');
     if (u.tipo === 'aluno' && u.turma) Store.setStr('turmaAluno', u.turma); else Store.del('turmaAluno');
   },
-  logout() { Admin._ok = false; SESSAO.forEach(Store.del); location.href = 'login.html'; },
+  async logout() {   // encerra no servidor, apaga o cache da escola deste aparelho e volta ao login
+    try {
+      if (w.sb && Store.str('modoRemoto') === '1') {
+        await comTimeout(Remoto.concluir(), 3000).catch(() => {});      // tenta enviar o que ainda estiver na fila
+        await comTimeout(w.sb.auth.signOut(), 4000).catch(() => {});
+      }
+    } catch (e) {}
+    limparSessaoLocal(Store.str('modoRemoto') === '1');
+    location.href = 'login.html';
+  },
+  sincronizar() { return Remoto.reconciliar(); },
+  validarCodigoAssinc(codigo, papel) {   // remoto (RPC) quando há Supabase; local no modo demonstração/offline
+    if (!w.sb) return Promise.resolve(papel === 'aluno' ? Auth.validarCodigoAluno(codigo) : { ok: true });
+    return Remoto.validarCodigo(codigo).then(v => (v.ok && papel && v.papel !== papel) ? { ok: false, cod: 'codigoPerfil', erro: 'Este código é de outro perfil.' } : v);
+  },
+  recuperarSenha(email) { return w.sb ? Remoto.recuperarSenha(email) : Promise.resolve({ ok: true, local: true }); },
+  reenviarConfirmacao(email) { return Remoto.reenviarConfirmacao(email); },
+  atualizarSenha(nova) { return Remoto.atualizarSenha(nova); },
   home(x) {   // aceita o usuário ou só o tipo
     const tipo = typeof x === 'string' ? x : (x && x.tipo);
     if (tipo === 'coordenador') return 'escola-dashboard.html';
@@ -708,6 +1062,7 @@ const Auth = {
     if (nome.length < 3) return { ok: false, cod: 'nome', erro: 'Informe seu nome completo.' };
     if (!validEmail(email)) return { ok: false, cod: 'email', erro: 'Informe um e-mail válido.' };
     if (['aluno', 'professor', 'coordenador'].indexOf(d.tipo) === -1) return { ok: false, cod: 'tipo', erro: 'Escolha o seu perfil.' };
+    if (w.sb) return Remoto.cadastrar(d, nome, email);   // Supabase Auth: o servidor valida o código, define o perfil e a escola
     let escola = null;
     if (d.tipo === 'coordenador') {
       escola = Escolas.porCodigoCoord(d.codigo);
@@ -738,6 +1093,7 @@ const Auth = {
   async login(d) {
     const email = lower(d.email);
     if (!validEmail(email) || !d.senha) return { ok: false, cod: 'vazio', erro: 'Informe e-mail e senha.' };
+    if (w.sb) return Remoto.entrar(email, d);
     const user = Store.get('usuarios', []).find(u => u.email === email && u.tipo === d.tipo);
     if (!user || user.senhaHash !== await hashSenha(d.senha)) return { ok: false, cod: 'cred', erro: 'E-mail ou senha incorretos (confira também se escolheu o perfil certo).' };
     if (user.escolaId) {
@@ -772,6 +1128,8 @@ const Auth = {
   demo(tipo) {   // modo demonstração: sem código, numa escola de testes isolada ("demo")
     const MODELOS = { coordenador: ['coordenacao@demo.edusense.app', 'Coordenação Demo'], professor: ['professor@demo.edusense.app', 'Professor Demo'], aluno: ['aluno@demo.edusense.app', 'Aluno Demo'] };
     if (!MODELOS[tipo]) tipo = 'aluno';
+    if (Store.str('modoRemoto') === '1') limparSessaoLocal(true);   // havia uma conta real neste aparelho
+    try { if (w.sb) w.sb.auth.signOut({ scope: 'local' }); } catch (e) {}
     const users = Store.get('usuarios', []);
     const email = MODELOS[tipo][0];
     let u = users.find(x => x.email === email);
@@ -791,6 +1149,7 @@ async function enviarSolicitacao(d) {
   const lista = Store.get('solicitacoesDemo', []);   // SUPABASE: insert em `leads`
   const item = { id: uid(), nome: d.nome, escola: d.escola, cargo: d.cargo, contato: d.contato, idioma: d.idioma || 'pt', dataHora: agora() };
   lista.push(item); Store.set('solicitacoesDemo', lista);   // cópia local (Fase 2: tabela `leads`)
+  try { if (w.sb) w.sb.from('leads').insert({ nome: d.nome, escola: d.escola || null, cargo: d.cargo || null, contato: d.contato, idioma: d.idioma || 'pt' }).then(() => {}, () => {}); } catch (e) {}   // tabela `leads` (anon só insere)
   const corpo = 'Nome: ' + d.nome + '\nEscola: ' + d.escola + '\nCargo: ' + d.cargo + '\nContato: ' + d.contato + '\nIdioma: ' + (d.idioma || 'pt');
   const mail = mailto(CFG.emailContato, 'EduSense — pedido de demonstração / piloto', corpo);
   if (!CFG.formEndpoint) return { ok: true, enviado: false, mailto: mail };
@@ -891,6 +1250,7 @@ function buildShell() {
 /* ---------- guarda de acesso + boot ---------- */
 // quem pode abrir cada tipo de tela (data-role). "equipe" = coordenação e professor.
 const PAPEIS = { coord: ['coordenador'], prof: ['professor'], equipe: ['coordenador', 'professor'], aluno: ['aluno'], setup: ['aluno'] };
+function encerrarSessao() { try { if (w.sb) w.sb.auth.signOut({ scope: 'local' }); } catch (e) {} limparSessaoLocal(Store.str('modoRemoto') === '1'); }
 function guard() {
   const role = document.body.dataset.role;
   if (!PAPEIS[role]) return true;   // páginas públicas
@@ -900,38 +1260,43 @@ function guard() {
   if (role === 'setup') { if (u.escolaId) { location.replace(Auth.home(u)); return false; } return true; }   // tela de vínculo do aluno
   if (!u.escolaId) {   // aluno sem escola vai para o vínculo; conta de coordenação/professor sem escola precisa entrar de novo
     if (u.tipo === 'aluno') { location.replace('vincular-escola.html'); return false; }
-    SESSAO.forEach(Store.del); location.replace('login.html?msg=semescola'); return false;
+    encerrarSessao(); location.replace('login.html?msg=semescola'); return false;
   }
   const e = Escolas.get(u.escolaId);
-  if (!e || !e.ativa) { SESSAO.forEach(Store.del); location.replace('login.html?msg=' + (e ? 'inativa' : 'semescola')); return false; }
+  if (!e || !e.ativa) { encerrarSessao(); location.replace('login.html?msg=' + (e ? 'inativa' : 'semescola')); return false; }
   return true;
 }
 let bloqueado = false;   // true quando a guarda redirecionou (login/vínculo): os scripts das páginas não devem rodar
-function boot() {
-  if (!guard()) { bloqueado = true; return; }
+let resolverBoot; const bootPronto = new Promise(r => { resolverBoot = r; });
+async function boot() {
   try {
-    buildShell();
-    const papel = papelEfetivo();   // o assistente Edu existe para aluno e coordenação; professor não recebe resumos da coordenação
-    if (papel === 'coord' || papel === 'aluno') EduSenseAI.montarAssistente(papel);
-    document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', alternarTema));
-    atualizarBotoesTema();
-    document.querySelectorAll('[data-contact]').forEach(a => { a.href = 'mailto:' + CFG.emailContato; if (!a.dataset.keep) a.textContent = CFG.emailContato; });
-  } catch (e) {
-    console.error('[EduSense] Erro na inicialização da página:', e);
-  } finally {
+    if (w.sb) { try { await comTimeout(Remoto.reconciliar(), 9000); } catch (e) { console.warn('[EduSense] sessão:', e && e.message); } }   // alinha a sessão local com a do Supabase
+    if (!guard()) { bloqueado = true; return; }
+    const role = document.body.dataset.role;
+    if (PAPEIS[role] && Remoto.ativo()) { try { await comTimeout(Remoto.hidratar(), 12000); } catch (e) { console.warn('[EduSense] dados:', e && e.message); } }   // cache = o que o RLS permite
+    try {
+      buildShell();
+      const papel = papelEfetivo();   // o assistente Edu existe para aluno e coordenação; professor não recebe resumos da coordenação
+      if (papel === 'coord' || papel === 'aluno') EduSenseAI.montarAssistente(papel);
+      document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', alternarTema));
+      atualizarBotoesTema();
+      document.querySelectorAll('[data-contact]').forEach(a => { a.href = 'mailto:' + CFG.emailContato; if (!a.dataset.keep) a.textContent = CFG.emailContato; });
+    } catch (e) { console.error('[EduSense] Erro na inicialização da página:', e); }
     document.body.classList.add('ready');   // a página nunca fica em branco por causa de um erro no shell/assistente
-  }
+  } catch (e) {
+    console.error('[EduSense] boot:', e); document.body.classList.add('ready');
+  } finally { resolverBoot(); }
 }
 function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
 ready(boot);
-// usado pelas páginas: só executa se a guarda de acesso liberou a tela
-function readyPagina(fn) { ready(() => { if (!bloqueado) fn(); }); }
+// usado pelas páginas: roda depois do boot e só se a guarda de acesso liberou a tela
+function readyPagina(fn) { ready(() => { bootPronto.then(() => { if (!bloqueado) fn(); }); }); }
 
 w.EduSense = {
   CFG, Store, esc, uid, validEmail, agora, initials, lower, parseData, ts, diasAtras, pontosHumor, baixar, csv, mailto, icon, logoHTML, getLocais, gruposTurmas, ensinoMedioAtivo, configEscola, enviarSolicitacao,
   Auth, turmaKeys, nomeTurma, getTurma, setTurma, todosAlunos, resumo, adicionarAlunoTurma, fichaLink,
   getRelatos, saveRelatos, getCheckins, getAvaliacoes, ehDoUsuario, ocorrenciasPorLocal, gerarAlertas, alertasVistos,
   toast, confirmar, ready: readyPagina, sb: w.sb, supabaseOk: () => !!w.sb, alternarTema, temaAtual, atualizarBotoesTema, HUM_RUINS,
-  Escolas, Admin, statusAposRelato, ocorrenciaCheckin, Prof: VisaoProfessor, papelEfetivo, AI: EduSenseAI, gerarResumoIA, limiteAlunos: () => Escolas.limite(Escolas.atual())
+  Escolas, Remoto, statusAposRelato, ocorrenciaCheckin, Prof: VisaoProfessor, papelEfetivo, AI: EduSenseAI, gerarResumoIA, limiteAlunos: () => Escolas.limite(Escolas.atual())
 };
 })(window);

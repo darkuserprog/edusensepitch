@@ -55,6 +55,7 @@
       </div>
 
       <div class="form-error" id="erro" role="alert"></div>
+      <p class="hint hidden" id="linhaReenviar" style="margin:-4px 0 12px;"><a href="#" id="reenviar" data-i18n="login.resend">Reenviar e-mail de confirmação</a></p>
       <div class="alert info hidden" id="msgTopo" style="margin:0 0 16px;"><div class="a-body"><div class="a-title" id="msgTopoTxt"></div></div></div>
 
       <form id="form" novalidate>
@@ -76,12 +77,12 @@
         </div>
         <div class="field" data-so="criar professor">
           <label class="label" for="codigoProf" data-i18n="login.prof.code">Código do professor</label>
-          <input class="input code-input" id="codigoProf" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="PROF-0000" data-i18n-ph="login.prof.code.ph">
+          <input class="input code-input" id="codigoProf" type="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="PROF-0000" data-i18n-ph="login.prof.code.ph">
           <div class="hint" data-i18n="login.prof.hint">Peça o código à coordenação da sua escola.</div>
         </div>
         <div class="field" data-so="criar aluno">
           <label class="label" for="codigoAluno" data-i18n="login.student.code">Código da escola</label>
-          <input class="input code-input" id="codigoAluno" type="text" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="EDU-0000" data-i18n-ph="login.student.code.ph">
+          <input class="input code-input" id="codigoAluno" type="text" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="EDU-0000" data-i18n-ph="login.student.code.ph">
           <div class="hint" id="codigoAlunoHint" data-i18n="login.student.hint">Peça o código à coordenação da sua escola.</div>
         </div>
 
@@ -112,7 +113,7 @@
         <a href="index.html" data-i18n="nav.back">← Voltar ao site</a>
       </div>
 
-      <p class="faint" style="text-align:center; margin-top:16px;"><a href="#" id="abrirAdmin">Ativar nova escola</a></p>
+      <p class="faint" style="text-align:center; margin-top:16px;">Quer ativar a sua escola? Fale com a equipe EduSense: <a data-contact></a></p>
 
       <div class="demo-box">
         <p class="faint" data-i18n="login.demo.lbl">Acesso rápido para demonstração e testes:</p>
@@ -129,58 +130,22 @@
 </div>
 
 <!-- Painel do fundador: ativar nova escola (gera os códigos de coordenação e de alunos) -->
-<div class="modal-bg hidden" id="modalAdmin" role="presentation">
-  <div class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="admTitulo">
-    <button class="modal-x" id="admFechar" aria-label="Fechar">×</button>
-    <h3 id="admTitulo">Ativar nova escola</h3>
-
-    <form id="admLogin" novalidate>
-      <p style="margin:6px 0 14px;">Área restrita à equipe EduSense.</p>
-      <div class="form-error" id="admErroLogin" role="alert"></div>
-      <div class="field"><label class="label" for="admSenha">Senha mestra</label><input class="input" id="admSenha" type="password" autocomplete="off"></div>
-      <button class="btn btn-primary btn-block" type="submit">Entrar</button>
-    </form>
-
-    <div id="admPainel" class="hidden">
-      <p style="margin:6px 0 14px;">Use depois que a escola confirmar o pagamento.</p>
-      <div class="form-error" id="admErro" role="alert"></div>
-      <form id="admForm" novalidate>
-        <div class="field"><label class="label" for="admNome">Nome da escola</label><input class="input" id="admNome" maxlength="80"></div>
-        <div class="field"><label class="label" for="admPlano">Plano contratado</label>
-          <select class="input" id="admPlano"><option value="pequeno">Pequeno porte — até 250 alunos</option><option value="medio">Médio porte — até 600 alunos</option><option value="grande">Grande porte / Redes — até 1.200 alunos</option></select></div>
-        <button class="btn btn-primary btn-block" type="submit">Gerar códigos</button>
-      </form>
-
-      <div id="admResultado" class="hidden" style="margin-top:16px;">
-        <h3 id="admResNome" style="margin-bottom:10px;"></h3>
-        <div class="code-box"><div><small>Código da coordenação (diretores e coordenadores)</small><b id="admCoord"></b></div><button class="btn btn-ghost btn-sm" data-copiar="admCoord">Copiar</button></div>
-        <div class="code-box"><div><small>Código dos professores (a coordenação repassa aos docentes)</small><b id="admProf"></b></div><button class="btn btn-ghost btn-sm" data-copiar="admProf">Copiar</button></div>
-        <div class="code-box"><div><small>Código dos alunos (a coordenação repassa aos estudantes)</small><b id="admAluno"></b></div><button class="btn btn-ghost btn-sm" data-copiar="admAluno">Copiar</button></div>
-        <button class="btn btn-ghost btn-block btn-sm" id="admMsg">📋 Copiar mensagem pronta para o cliente</button>
-      </div>
-
-      <div class="admin-list" id="admLista"></div>
-      <p class="hint" style="margin-top:10px;">Nesta versão os códigos ficam salvos apenas neste navegador. Para valerem em qualquer dispositivo, a ativação precisa migrar para o servidor (Fase 2 · Supabase).</p>
-    </div>
-  </div>
-</div>
-
 <script>
-EduSense.ready(() => {
+EduSense.ready(async () => {
   const E = EduSense;
   const $ = id => document.getElementById(id);
   const t = (k, d) => (window.I18n ? I18n.t(k, d) : d);
+  const params = new URLSearchParams(location.search);
 
   let modo = 'entrar', tipo = 'aluno';
 
-  // já logado? vai direto para a área certa
+  // já logado (sessão do Supabase ou demonstração)? vai direto para a área certa
   const logado = E.Auth.current();
   if (logado) { location.replace(E.Auth.home(logado)); return; }
 
-
-  function destino(user) {
-    return E.Auth.destinoApos(user, new URLSearchParams(location.search).get('next'));
-  }
+  const destino = user => E.Auth.destinoApos(user, params.get('next'));
+  const aviso = txt => { $('msgTopoTxt').textContent = txt; $('msgTopo').classList.remove('hidden'); };
+  const semAviso = () => $('msgTopo').classList.add('hidden');
 
   function render() {
     const entrar = modo === 'entrar';
@@ -209,110 +174,91 @@ EduSense.ready(() => {
   });
 
   function mostrarErro(r) {
-    const msg = r.cod ? t('err.' + r.cod, r.erro) : r.erro;
-    const e = $('erro'); e.textContent = msg; e.style.display = 'block';
+    const e = $('erro'); e.textContent = r.cod ? t('err.' + r.cod, r.erro) : r.erro; e.style.display = 'block';
+    $('linhaReenviar').classList.toggle('hidden', r.cod !== 'emailNaoConfirmado');
   }
 
   $('form').addEventListener('submit', async ev => {
     ev.preventDefault();
-    $('erro').style.display = 'none';
-    $('btnEnviar').disabled = true;
+    $('erro').style.display = 'none'; $('linhaReenviar').classList.add('hidden'); semAviso();
+    const btn = $('btnEnviar');
+    btn.disabled = true; btn.classList.add('loading');
     const dados = { tipo, email: $('email').value, senha: $('senha').value };
     let r;
-    if (modo === 'entrar') {
-      r = await E.Auth.login(dados);
-    } else {
-      r = await E.Auth.register(Object.assign(dados, { nome: $('nome').value, codigo: tipo === 'aluno' ? $('codigoAluno').value : tipo === 'professor' ? $('codigoProf').value : $('codigo').value, turma: $('turma').value, confirmar: $('confirmar').value, aceite: $('aceite').checked }));
-    }
-    $('btnEnviar').disabled = false;
+    try {
+      r = modo === 'entrar'
+        ? await E.Auth.login(dados)
+        : await E.Auth.register(Object.assign(dados, { nome: $('nome').value, codigo: tipo === 'aluno' ? $('codigoAluno').value : tipo === 'professor' ? $('codigoProf').value : $('codigo').value, turma: $('turma').value, confirmar: $('confirmar').value, aceite: $('aceite').checked }));
+    } catch (e) { r = { ok: false, cod: 'rede' }; }
+    btn.disabled = false; btn.classList.remove('loading');
     if (!r.ok) { mostrarErro(r); return; }
+    if (r.pendente) {   // conta criada: falta clicar no link do e-mail
+      aviso(t('login.pendente', 'Enviamos um e-mail de confirmação para {email}. Abra a mensagem, clique no link e depois entre aqui.').replace('{email}', r.email));
+      $('segModo').querySelector('[data-modo="entrar"]').click(); $('senha').value = ''; $('confirmar').value = '';
+      return;
+    }
     location.href = destino(r.user);
   });
 
-  $('esqueci').addEventListener('click', e => { e.preventDefault(); E.toast(t('login.forgot.msg'), 'info'); });
+  $('esqueci').addEventListener('click', async e => {
+    e.preventDefault(); semAviso();
+    const email = $('email').value.trim();
+    if (!E.validEmail(email)) return mostrarErro({ cod: 'emailRec', erro: 'Digite o seu e-mail no campo acima e clique em "Esqueci minha senha" de novo.' });
+    const r = await E.Auth.recuperarSenha(email);
+    if (r.local) return E.toast(t('login.forgot.msg'), 'info');
+    if (!r.ok) return mostrarErro(r);
+    aviso(t('login.forgot.sent', 'Se existir uma conta com esse e-mail, enviamos as instruções para redefinir a senha. Confira também a caixa de spam.'));
+  });
+  $('reenviar').addEventListener('click', async e => {
+    e.preventDefault();
+    const r = await E.Auth.reenviarConfirmacao($('email').value.trim());
+    if (!r.ok) return mostrarErro(r);
+    $('erro').style.display = 'none'; $('linhaReenviar').classList.add('hidden');
+    aviso(t('login.resend.ok', 'Reenviamos o e-mail de confirmação. Confira a caixa de entrada e o spam.'));
+  });
 
   document.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => {
     const u = E.Auth.demo(b.dataset.demo);
     location.href = E.Auth.home(u);
   }));
 
-  // ao trocar o idioma, atualiza os textos montados por script e o rótulo da turma
-  document.addEventListener('idioma', () => { render(); atualizarTurmas(); });
+  // mensagens vindas do guard / do link do e-mail
+  const msg = params.get('msg');
+  if (msg === 'inativa' || msg === 'semescola') aviso(msg === 'inativa' ? 'A assinatura desta escola está inativa. Fale com a coordenação ou com a equipe EduSense.' : 'Não encontramos a escola desta conta. Entre novamente ou fale com a coordenação.');
+  if (params.get('confirmado')) aviso(t('login.confirmado', 'E-mail confirmado! Agora é só entrar com o seu e-mail e senha.'));
 
-  // mensagens vindas do guard (assinatura inativa / escola não encontrada)
-  const msg = new URLSearchParams(location.search).get('msg');
-  if (msg === 'inativa' || msg === 'semescola') {
-    $('msgTopoTxt').textContent = msg === 'inativa' ? 'A assinatura desta escola está inativa. Fale com a coordenação ou com a equipe EduSense.' : 'Não encontramos a escola desta conta neste dispositivo. Entre novamente ou fale com a coordenação.';
-    $('msgTopo').classList.remove('hidden');
-  }
   $('codigo').addEventListener('input', () => { $('codigo').value = $('codigo').value.toUpperCase(); });
   $('codigoProf').addEventListener('input', () => { $('codigoProf').value = $('codigoProf').value.toUpperCase(); });
 
-  /* aluno: ao digitar um código de escola válido, a lista de turmas é carregada na hora */
-  let escolaOk = '';
-  function atualizarTurmas() {
+  /* aluno: ao digitar um código de escola válido, a lista de turmas é carregada (consulta ao servidor, com pausa para não gastar tentativas) */
+  let escolaOk = '', seq = 0, espera = null;
+  async function checarCodigo() {
     const campo = $('codigoAluno'), sel = $('turma'), hint = $('codigoAlunoHint');
-    campo.value = campo.value.toUpperCase();
-    const cod = campo.value.trim();
-    const reset = (chave, classe) => {
+    const cod = campo.value.trim(), meu = ++seq;
+    const reset = (texto, classe) => {
       sel.innerHTML = '<option value="">' + t('login.student.class.wait') + '</option>'; sel.disabled = true;
-      hint.textContent = t(chave); hint.className = 'hint' + (classe ? ' ' + classe : ''); escolaOk = '';
+      hint.textContent = texto; hint.className = 'hint' + (classe ? ' ' + classe : ''); escolaOk = '';
     };
-    if (!/^EDU-\d{4}$/.test(cod)) return reset('login.student.hint', '');
-    const v = E.Auth.validarCodigoAluno(cod);
-    if (!v.ok) return reset(v.cod === 'inativa' ? 'err.inativa' : 'err.codigoAluno', 'err');
+    if (!/^EDU-[A-Z0-9]{4,12}$/.test(cod)) return reset(t('login.student.hint'), '');
+    hint.textContent = t('login.student.checking', 'Verificando o código...'); hint.className = 'hint';
+    const v = await E.Auth.validarCodigoAssinc(cod, 'aluno');
+    if (meu !== seq) return;   // chegou uma resposta antiga: ignora
+    if (!v.ok) return reset(v.cod === 'inativa' ? t('err.inativa') : v.cod === 'codigoInvalido' || v.cod === 'codigoAluno' ? t('err.codigoAluno') : t('err.' + v.cod, v.erro), 'err');
     escolaOk = v.escola.nome;
     const atual = sel.value;
     sel.innerHTML = '<option value="">' + t('login.class.ph') + '</option>' + v.turmas.map(k => `<option value="${k}">${E.esc(E.nomeTurma(k))}</option>`).join('');
     sel.value = v.turmas.includes(atual) ? atual : ''; sel.disabled = false;
     hint.textContent = t('login.student.ok').replace('{escola}', v.escola.nome); hint.className = 'hint';
   }
-  $('codigoAluno').addEventListener('input', atualizarTurmas);
-
-  /* ---- painel do fundador: ativar nova escola ---- */
-  const modal = $('modalAdmin');
-  const abrirAdmin = () => { modal.classList.remove('hidden'); if (E.Admin.autenticado()) mostrarPainel(); else setTimeout(() => $('admSenha').focus(), 30); };
-  const fecharAdmin = () => modal.classList.add('hidden');
-  $('abrirAdmin').addEventListener('click', e => { e.preventDefault(); abrirAdmin(); });
-  $('admFechar').addEventListener('click', fecharAdmin);
-  modal.addEventListener('click', e => { if (e.target === modal) fecharAdmin(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharAdmin(); });
-
-  function listaAdmin() {
-    const l = E.Admin.listar();
-    $('admLista').innerHTML = l.length ? l.slice().reverse().map(e => `<div class="row"><div><b>${E.esc(e.nome)}</b><br><span class="faint">${E.esc(e.codigoCoord)} · ${E.esc(e.codigoProf || '')} · ${E.esc(e.codigoAluno)} · ${e.alunos} aluno(s)</span></div><button class="btn btn-ghost btn-sm" data-ativa="${E.esc(e.id)}">${e.ativa ? 'Ativa ✓' : 'Inativa'}</button></div>`).join('') : '<span class="faint">Nenhuma escola ativada ainda.</span>';
+  function atualizarTurmas() {
+    $('codigoAluno').value = $('codigoAluno').value.toUpperCase();
+    clearTimeout(espera); espera = setTimeout(checarCodigo, 650);
   }
-  function mostrarPainel() { $('admLogin').classList.add('hidden'); $('admPainel').classList.remove('hidden'); listaAdmin(); }
+  $('codigoAluno').addEventListener('input', atualizarTurmas);
+  $('codigoAluno').addEventListener('blur', () => { clearTimeout(espera); checarCodigo(); });
 
-  $('admLogin').addEventListener('submit', ev => {
-    ev.preventDefault();
-    if (E.Admin.entrar($('admSenha').value)) { $('admErroLogin').style.display = 'none'; $('admSenha').value = ''; mostrarPainel(); }
-    else { const e = $('admErroLogin'); e.textContent = 'Senha incorreta.'; e.style.display = 'block'; }
-  });
-
-  let ultima = null;
-  $('admForm').addEventListener('submit', ev => {
-    ev.preventDefault();
-    try {
-      ultima = E.Admin.criarEscola($('admNome').value, $('admPlano').value);
-      $('admErro').style.display = 'none';
-      $('admResNome').textContent = ultima.nome + ' · ' + E.CFG.planos[ultima.plano].nome;
-      $('admCoord').textContent = ultima.codigoCoord; $('admProf').textContent = ultima.codigoProf; $('admAluno').textContent = ultima.codigoAluno;
-      $('admResultado').classList.remove('hidden'); $('admNome').value = ''; listaAdmin();
-    } catch (err) { const e = $('admErro'); e.textContent = err.message; e.style.display = 'block'; }
-  });
-
-  modal.addEventListener('click', async e => {
-    const c = e.target.closest('[data-copiar]');
-    if (c) { const ok = await E.AI.copiar($(c.dataset.copiar).textContent); E.toast(ok ? 'Código copiado!' : 'Não foi possível copiar.', ok ? 'ok' : 'erro'); return; }
-    const t = e.target.closest('[data-ativa]');
-    if (t) { const atual = E.Admin.listar().find(x => x.id === t.dataset.ativa); if (atual) { E.Admin.setAtiva(atual.id, !atual.ativa); listaAdmin(); E.toast(atual.ativa ? 'Escola desativada.' : 'Escola reativada.', 'info'); } }
-  });
-  $('admMsg').addEventListener('click', async () => {
-    if (!ultima) return;
-    const txt = `Olá! Sua assinatura do EduSense para ${ultima.nome} está ativa. 🎉\n\nCódigo da coordenação (para diretores e coordenadores criarem a conta): ${ultima.codigoCoord}\nCódigo dos professores (repasse aos docentes ao criarem a conta): ${ultima.codigoProf}\nCódigo dos alunos (repasse aos estudantes ao criarem a conta): ${ultima.codigoAluno}\n\nAcesse o site, crie sua conta de coordenador com o primeiro código e, depois, compartilhe os outros dois com professores e alunos. Qualquer dúvida: ${E.CFG.emailContato}`;
-    const ok = await E.AI.copiar(txt); E.toast(ok ? 'Mensagem copiada!' : 'Não foi possível copiar.', ok ? 'ok' : 'erro');
-  });
+  // ao trocar o idioma, atualiza os textos montados por script e o rótulo da turma
+  document.addEventListener('idioma', () => { render(); checarCodigo(); });
 
   render();
 });
